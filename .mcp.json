@@ -1,0 +1,13 @@
+{
+  "mcpServers": {
+    "rea": {
+      "command": "npx",
+      "args": ["-y", "rea-agents@7.0.0", "mcp"],
+      "env": {
+        "GHIDRA_INSTALL_DIR": "${HOME}/.local/share/rea/ghidra/ghidra_12.2_PUBLIC",
+        "JAVA_HOME": "/usr/lib/jvm/java-25-openjdk-amd64",
+        "REA_JADX_MCP_JAR": "${HOME}/.local/share/rea/android/jadx-headless-mcp-0.8.0-all.jar"
+      }
+    }
+  }
+}
