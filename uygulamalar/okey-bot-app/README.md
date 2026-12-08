@@ -13,11 +13,13 @@ Astra2 "Okey Kart Oyunu" etkinliğini telefondan oynar. Bilgisayar, Termux ya da
 Ana ekranda "Seçtiğim isimdeki Metin taşlarını kes"i seç ve taşın adını oyundaki gibi yaz (örneğin `Karanlık Metini`).
 
 1. Bot ekranda isim yazılarını arar. Oyun isimleri Roboto yazı tipiyle çiziyor; bot aranan ismi aynı yazı tipiyle çizip ekrandaki beyaz yazılarla karşılaştırır. Başka isimli taşlar (örneğin Ochao Metini) eşleşmez.
-2. Karaktere en yakın taşın yazısının biraz altına dokunur (taşı hedefler).
-3. Taşın yazısı iki taramada üst üste kaybolursa taşı kesilmiş sayar. Karakter yürürken kamera kayar; bot etiketlerin hepsinin birlikte kaymasını hesaplayıp izlediği taşı takip eder.
+2. Karaktere en yakın taşın yazısının biraz altına dokunur. Üstte hedef paneli (isim ve can çubuğu) çıkarsa taş hedeflenmiştir; çıkmazsa başka bir noktaya dener, üç denemede de çıkmazsa o taşı 30 saniye atlar.
+3. Hedef paneli kaybolunca (iki taramada üst üste) taşı kesilmiş sayar. Panel hiç görünmüyorsa yazı takibine geçer: etiketlerin hepsinin birlikte kaymasını hesaplayıp izlediği taşın yazısı kaybolunca kesildi sayar.
 4. Sıradaki en yakın taşa geçer. Taş görünmezse ayarlanan süre kadar bekler (taşlar yeniden doğsun), sonra durur.
 
-Ayarlar: bir taşa en çok kaç saniye vurulsun (varsayılan 90), taş görünmezse kaç saniye beklensin (120), kaç taş kesilsin (0: sınırsız), dokunduktan sonra saldırı tuşuna da bas (karakter kendiliğinden vurmuyorsa aç). Arayüz alanlarındaki (minimap, sağ tuşlar, joystick, sohbet) taşlara dokunmaz.
+Arayüz düğmelerinin, joystick'in, minimap'in ve hedef panelinin üstüne dokunmaz; ama düğmelerin yanında kalan taşlara dokunur.
+
+Ayarlar: bir taşa en çok kaç saniye vurulsun (varsayılan 90), taş görünmezse kaç saniye beklensin (120), kaç taş kesilsin (0: sınırsız), dokunduktan sonra saldırı tuşuna da bas (karakter kendiliğinden vurmuyorsa aç).
 
 Bot durunca ya da taş bulamayınca ekran görüntüsünü Galeri > OkeyYardimci'a `okey_metin_yok_*.png` olarak kaydeder.
 

@@ -31,7 +31,7 @@ class EtiketKonum(val x: Double, val y: Double, val skor: Double, val pxX: Int, 
  */
 object Etiket {
     /** Dice puanı bu değerin üstündeyse aranan isim sayılır (doğru isim ~0.65-0.7, yanlış isim <=0.45). */
-    const val SKOR_ESIK = 0.55
+    const val SKOR_ESIK = 0.52
 
     /** Yazı parlak ve renksiz: V>185, S<70. */
     fun beyazMaske(f: Frame): BooleanArray {
@@ -167,6 +167,67 @@ object Etiket {
         }
         val en = oy.values.maxByOrNull { it.size } ?: return null
         return Pair(en.sumOf { it.first } / en.size, en.sumOf { it.second } / en.size)
+    }
+
+    /** Hedef panelinin çubuk uçlarındaki altın/ten rengi. */
+    private fun tanMi(c: Int): Boolean {
+        val r = (c shr 16) and 255
+        val g = (c shr 8) and 255
+        val b = c and 255
+        return r > 140 && g > 95 && b > 35 && r - b > 50 && g < r
+    }
+
+    /**
+     * Bir taş hedeflenince üstte isim ve can çubuğu olan panel çıkıyor (ölünce kayboluyor). Panelin yeri
+     * yatay kayabildiği için can çubuğunun iki ucundaki altın kapakları arar: aynı satırda ~204 birim arayla
+     * iki kapak ve aralarında koyu çubuk. Can dolu ya da az olsa da kapaklar görünür.
+     */
+    fun hedefPaneliVar(f: Frame): Boolean {
+        val sx = f.w / REF_W
+        val sy = f.h / REF_H
+        val xa = (700 * sx).toInt().coerceIn(0, f.w - 1)
+        val xb = (1700 * sx).toInt().coerceIn(xa + 1, f.w)
+        val y0 = (228 * sy).toInt().coerceIn(0, f.h - 1)
+        val y1 = (258 * sy).toInt().coerceIn(y0 + 1, f.h)
+        var puan = 0
+        for (y in y0 until y1) {
+            val merkezler = ArrayList<Double>()
+            var x = xa
+            while (x < xb) {
+                if (tanMi(f.px[y * f.w + x])) {
+                    var j = x
+                    while (j < xb && tanMi(f.px[y * f.w + j])) j++
+                    val w = (j - x) / sx
+                    if (w in 4.0..28.0) merkezler.add((x + j) / 2.0 / sx)
+                    x = j
+                } else {
+                    x++
+                }
+            }
+            var buldu = false
+            for (i in merkezler.indices) {
+                for (j in i + 1 until merkezler.size) {
+                    val d = merkezler[j] - merkezler[i]
+                    if (d < 190.0 || d > 220.0) continue
+                    val ax = ((merkezler[i] + 16) * sx).toInt().coerceIn(0, f.w - 1)
+                    val bx = ((merkezler[j] - 16) * sx).toInt().coerceIn(ax + 1, f.w)
+                    // Çubuk düz renkli: gri iz ve kırmızı dolgu. Oyun penceresi süsleri gibi karışık alanlar elenir.
+                    var duz = 0
+                    for (xx in ax until bx) {
+                        val c = f.px[y * f.w + xx]
+                        val r = (c shr 16) and 255
+                        val g = (c shr 8) and 255
+                        val b = c and 255
+                        val gri = max(r, max(g, b)) - min(r, min(g, b)) <= 14
+                        val kirmizi = r > 100 && r - g > 40 && r - b > 40
+                        if (gri || kirmizi) duz++
+                    }
+                    if (duz >= 0.9 * (bx - ax)) buldu = true
+                }
+            }
+            if (buldu) puan++
+        }
+        return puan >= 3
     }
 
     fun uzaklik(a: EtiketKonum, x: Double, y: Double) = hypot(a.x - x, a.y - y)
