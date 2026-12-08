@@ -265,14 +265,17 @@ class BotService : Service() {
         dugme = dgm
     }
 
+    @Volatile private var sonDurum = ""
+
     private fun durum(metin: String) {
+        if (!metin.startsWith("Durdur")) sonDurum = metin
         ana.post { durumYazisi?.text = metin }
     }
 
     private fun baslatDurdur() {
         if (botCalisiyor) {
             durdurIstendi = true
-            durum("Durduruluyor...")
+            durum("Durduruluyor... Son: $sonDurum")
         } else {
             botBaslat()
         }
@@ -338,7 +341,7 @@ class BotService : Service() {
 
     private inner class ServisCihaz(val acc: BotAccessibilityService) : Cihaz {
         private fun kontrol() {
-            if (durdurIstendi) throw Durdur("Durduruldu.")
+            if (durdurIstendi) throw Durdur("Durduruldu. Son: $sonDurum")
         }
 
         override fun ekran(): Frame {

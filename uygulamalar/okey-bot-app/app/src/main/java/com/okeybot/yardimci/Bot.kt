@@ -244,7 +244,7 @@ class Bot(
                 return hamle
             }
             val desteKalan = deste ?: (ayar.desteBoyutu - goruldu.size)
-            val karar = Strateji.karar(kartlar, goruldu, desteKalan, ayar.agirlik, ayar.renkliSeriAvi && !desteBitti && atilan < ayar.desteBoyutu, ayar.aviMinDeste)
+            val karar = Strateji.karar(kartlar, goruldu, desteKalan, ayar.agirlik, ayar.renkliSeriAvi && !desteBitti && (deste != null || atilan < ayar.desteBoyutu), ayar.aviMinDeste)
             if (karar is Strateji.Karar.Degistir) {
                 val atilacak = kartlar.getValue(karar.yuva)
                 c.durum("Seri avı: ${atilacak.sayi}${atilacak.renk[0]} atılıyor (destede ~$desteKalan kart)")
