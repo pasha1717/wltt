@@ -60,3 +60,13 @@ export JAVA_HOME=/usr/lib/jvm/java-17-openjdk-amd64 ANDROID_HOME=$HOME/android-s
 ## Dikkat
 
 Oyunun kullanım koşulları otomatik oynamayı yasaklıyor olabilir. Kullanmak senin sorumluluğunda.
+
+## PC sürümü (Windows / Mac / Linux)
+
+Telefondakiyle aynı okuma ve karar kodu. Ekranı okur, fareyle tıklar. Java 17+ gerekir.
+
+1. `okey-yardimcisi-pc.jar` ve `baslat-pc.bat` dosyalarını aynı klasöre koy, `baslat-pc.bat`'a çift tıkla.
+2. Oyunu aç, Okey penceresini getir. Önce **Eli oku (test)** düğmesine bas: pencere kayması, el, puan ve deste doğru okunuyorsa hazırdır. Görüntü `kayitlar` klasörüne kaydedilir.
+3. **Başlat**. 5 sn sonra başlar. Acil durdurma: fareyi ekranın sol üst köşesine götür.
+
+Oyun tam ekran değilse "Oyun bölgesi" kutusuna `x,y,genişlik,yükseklik` yaz. Düzen yüksekliğe göre ölçeklenir ve yatayda ortalanır. Derleme: `./gradlew :pc:jar`.

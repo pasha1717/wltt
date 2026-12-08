@@ -13,4 +13,4 @@ dependencyResolutionManagement {
     }
 }
 rootProject.name = "OkeyYardimci"
-include(":app")
+include(":app", ":pc")
