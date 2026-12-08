@@ -14,6 +14,8 @@ import android.widget.Button
 import android.widget.CheckBox
 import android.widget.EditText
 import android.widget.LinearLayout
+import android.widget.RadioButton
+import android.widget.RadioGroup
 import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
@@ -25,6 +27,13 @@ class MainActivity : Activity() {
     private lateinit var hizAlani: EditText
     private lateinit var hedefAlani: EditText
     private lateinit var aviKutusu: CheckBox
+    private lateinit var metinRadyo: RadioButton
+    private lateinit var okeyRadyo: RadioButton
+    private lateinit var metinAdAlani: EditText
+    private lateinit var metinSureAlani: EditText
+    private lateinit var metinBekleAlani: EditText
+    private lateinit var metinEnFazlaAlani: EditText
+    private lateinit var metinSaldiriKutusu: CheckBox
     private lateinit var aviMinAlani: EditText
     private lateinit var bitirKutusu: CheckBox
     private val agAlanlari = LinkedHashMap<String, EditText>()
@@ -100,7 +109,40 @@ class MainActivity : Activity() {
             startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName")))
         })
 
-        kolon.addView(yazi("Ayarlar", 16f, Color.WHITE, true))
+        val metin = Ayarlar.metinYukle(this)
+        kolon.addView(yazi("Ne yapsın?", 16f, Color.WHITE, true))
+        val grup = RadioGroup(this).apply { orientation = RadioGroup.VERTICAL }
+        okeyRadyo = RadioButton(this).apply { text = "Okey kart oyununu oyna"; setTextColor(Color.WHITE); id = View.generateViewId() }
+        metinRadyo = RadioButton(this).apply { text = "Seçtiğim isimdeki Metin taşlarını kes"; setTextColor(Color.WHITE); id = View.generateViewId() }
+        grup.addView(okeyRadyo)
+        grup.addView(metinRadyo)
+        (if (Ayarlar.mod(this) == "metin") metinRadyo else okeyRadyo).isChecked = true
+        kolon.addView(grup)
+
+        kolon.addView(yazi("Metin kesme", 16f, Color.WHITE, true))
+        kolon.addView(yazi("Ekrandaki isim yazılarından aranan ismi bulur, karaktere en yakın taşa dokunur, taşın yazısı kaybolunca sıradakine geçer.", 13f, soluk))
+        metinAdAlani = EditText(this).apply {
+            setText(metin.ad)
+            setTextColor(Color.WHITE)
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_WORDS
+            minWidth = dp(180)
+            gravity = Gravity.END
+        }
+        kolon.addView(satir("Taşın adı (oyundaki gibi yaz)", metinAdAlani))
+        metinSureAlani = sayiAlani(metin.tasSuresiSn.toString(), false)
+        kolon.addView(satir("Bir taşa en çok kaç saniye vurulsun", metinSureAlani))
+        metinBekleAlani = sayiAlani(metin.bekleSn.toString(), false)
+        kolon.addView(satir("Taş görünmezse kaç saniye beklensin", metinBekleAlani))
+        metinEnFazlaAlani = sayiAlani(metin.enFazlaTas.toString(), false)
+        kolon.addView(satir("Kaç taş kesilsin (0: sınırsız)", metinEnFazlaAlani))
+        metinSaldiriKutusu = CheckBox(this).apply {
+            text = "Dokunduktan sonra saldırı tuşuna da bas (karakter kendiliğinden vurmuyorsa)"
+            setTextColor(Color.WHITE)
+            isChecked = metin.saldiriTusu
+        }
+        kolon.addView(metinSaldiriKutusu)
+
+        kolon.addView(yazi("Okey ayarları", 16f, Color.WHITE, true))
         turAlani = sayiAlani(ayar.tur.toString(), false)
         kolon.addView(satir("Kaç tur oynansın", turAlani))
         hedefAlani = sayiAlani(ayar.hedefPuan.toString(), false)
@@ -181,6 +223,15 @@ class MainActivity : Activity() {
             bitir = bitirKutusu.isChecked,
             ag = ag,
             hedef = sayi(hedefAlani, 50f).toInt().coerceIn(0, 100000),
+        )
+        Ayarlar.metinKaydet(
+            this,
+            mod = if (metinRadyo.isChecked) "metin" else "okey",
+            ad = metinAdAlani.text.toString().trim().ifEmpty { "Karanlık Metini" },
+            sure = sayi(metinSureAlani, 90f).toInt().coerceIn(10, 3600),
+            saldiri = metinSaldiriKutusu.isChecked,
+            bekle = sayi(metinBekleAlani, 120f).toInt().coerceIn(10, 7200),
+            enFazla = sayi(metinEnFazlaAlani, 0f).toInt().coerceIn(0, 100000),
         )
         val mpm = getSystemService(MediaProjectionManager::class.java)
         @Suppress("DEPRECATION")

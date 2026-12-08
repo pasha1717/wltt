@@ -288,6 +288,10 @@ class BotService : Service() {
         durdurIstendi = false
         botCalisiyor = true
         dugme?.text = "■ Durdur"
+        if (Ayarlar.mod(this) == "metin") {
+            metinBaslat(acc)
+            return
+        }
         val ayar = Ayarlar.yukle(this)
         thread(name = "okey-bot") {
             val bot = Bot(ServisCihaz(acc), ayar, sablon, puanSablon)
@@ -304,6 +308,28 @@ class BotService : Service() {
                 } catch (e: Exception) {
                     durum("Özet kaydedilemedi: ${e.message}")
                 }
+                botCalisiyor = false
+                ana.post { dugme?.text = "▶ Başlat" }
+            }
+        }
+    }
+
+    private fun metinBaslat(acc: BotAccessibilityService) {
+        val ayar = Ayarlar.metinYukle(this)
+        val yukseklik = boyut.y
+        thread(name = "metin-bot") {
+            try {
+                val sab = MetinSablon.uret(this, ayar.ad, yukseklik)
+                val bot = MetinBot(ServisCihaz(acc), ayar, sab)
+                try {
+                    val n = bot.calis()
+                    durum("Bitti. $n taş kesildi.")
+                } catch (e: Durdur) {
+                    durum("${e.message} Kesilen: ${bot.kesilen}")
+                }
+            } catch (e: Exception) {
+                durum("Hata: ${e.javaClass.simpleName} ${e.message}")
+            } finally {
                 botCalisiyor = false
                 ana.post { dugme?.text = "▶ Başlat" }
             }

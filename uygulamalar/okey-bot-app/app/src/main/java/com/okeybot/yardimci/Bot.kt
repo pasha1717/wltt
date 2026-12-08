@@ -13,6 +13,9 @@ interface Cihaz {
     fun bekle(ms: Long)
     fun durum(metin: String)
     fun kaydet(kare: Frame, ad: String)
+
+    /** Milisaniye saati. Testlerde sanal saatle değiştirilir. */
+    fun simdi(): Long = System.currentTimeMillis()
 }
 
 class BotAyar(
