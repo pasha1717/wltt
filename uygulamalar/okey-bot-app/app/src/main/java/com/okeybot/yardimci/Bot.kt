@@ -119,6 +119,13 @@ class Bot(
         return null
     }
 
+    /** Desteden kalan kart sayısı ("X 19" kutusu). Okunamazsa null. */
+    private fun desteOku(f: Frame): Int? {
+        if (puanSablon.isEmpty()) return null
+        val k = dx.roundToInt()
+        return Vision.sayiOku(f, 882 + k, 626, 913 + k, 648, puanSablon)
+    }
+
     private fun hedefeUlasti(): Boolean {
         if (ayar.hedefPuan <= 0) return false
         val p = puanOku()
@@ -171,6 +178,7 @@ class Bot(
         var hamle = 0
         val goruldu = HashSet<Kart>()
         var atilan = 0
+        var sonDeste: Int? = null
         if (hedefeUlasti()) {
             c.durum("Puan zaten ${ayar.hedefPuan} ve üstü: tur bitiriliyor")
             return hamle
@@ -195,18 +203,35 @@ class Bot(
             belirsiz = 0
             val kartlar = HashMap<Int, Kart>()
             el.forEachIndexed { i, y -> if (y is Yuva.Dolu) kartlar[i] = Kart(y.sayi!!, y.renk) }
+            val deste = desteOku(img)
+            if (deste != null && sonDeste != null && deste > sonDeste) {
+                // Deste sayısı arttı: yeni oyun başladı (oyunun Auto Restart'ı kendiliğinden başlatmış olabilir)
+                c.durum("Yeni oyun başladı, kart takibi sıfırlandı")
+                goruldu.clear()
+                desteBitti = false
+                cekBasarisiz = 0
+                atilan = 0
+            }
+            if (deste != null) {
+                sonDeste = deste
+                if (deste == 0) desteBitti = true
+            }
             goruldu.addAll(kartlar.values)
             if (kartlar.isEmpty() && desteBitti) return hamle
             if (kartlar.size < el.size && !desteBitti) {
                 val once = yaz(el)
                 dokun(Konum.DESTE)
                 bekle(800)
-                val (_, el2) = kararliEl()
+                val (img2, el2) = kararliEl()
                 if (yaz(el2) == once) {
                     cekBasarisiz++
-                    if (cekBasarisiz >= 2) {
+                    // Deste sayacı okunabiliyorsa onunla karşılaştır: sayaç 0 değilse deste bitmemiştir.
+                    val kalan = desteOku(img2)
+                    if (kalan == 0 || (kalan == null && cekBasarisiz >= 2)) {
                         desteBitti = true
                         c.durum("Deste bitmiş görünüyor")
+                    } else if (cekBasarisiz >= 6) {
+                        throw Durdur("Desteden kart çekilemiyor (sayaç ${kalan ?: "?"}). Yeşil desteye dokunuş işlemiyor olabilir.")
                     }
                 } else {
                     cekBasarisiz = 0
@@ -218,7 +243,7 @@ class Bot(
                 kareler.add(pencereKes(ekranAl()))
                 return hamle
             }
-            val desteKalan = ayar.desteBoyutu - goruldu.size
+            val desteKalan = deste ?: (ayar.desteBoyutu - goruldu.size)
             val karar = Strateji.karar(kartlar, goruldu, desteKalan, ayar.agirlik, ayar.renkliSeriAvi && !desteBitti && atilan < ayar.desteBoyutu, ayar.aviMinDeste)
             if (karar is Strateji.Karar.Degistir) {
                 val atilacak = kartlar.getValue(karar.yuva)

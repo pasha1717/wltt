@@ -22,7 +22,18 @@ class AkisTest {
         return Frame(w, h, px)
     }
 
-    private val resimler = listOf("bos", "tam1", "iki", "tam2", "bitir", "bir", "kayik1").associateWith { yukle(it) }
+    /** Gerçek ekranda deste bitince sayaç 0 görünür; fixture'da sayaç kutusu boşaltılarak "okunamıyor" durumu kurulur. */
+    private fun desteSayaciniSil(f: Frame): Frame {
+        val px = f.px.copyOf()
+        val sx = f.w / REF_W
+        val sy = f.h / REF_H
+        for (y in (622 * sy).toInt() until (654 * sy).toInt()) for (x in (878 * sx).toInt() until (918 * sx).toInt()) px[y * f.w + x] = 0xFF000000.toInt()
+        return Frame(f.w, f.h, px)
+    }
+
+    private val resimler = listOf("bos", "tam1", "iki", "tam2", "bitir", "bir", "kayik1").associateWith {
+        if (it == "iki") desteSayaciniSil(yukle(it)) else yukle(it)
+    }
 
     /** S0 boş el, S1 dolu el, S2 üç kart ortada, S3 yeni el, S4 iki kart kaldı, DLG Bitir penceresi. */
     private class Sahte(val r: Map<String, Frame>, val ilkHamleSonrasi: String = "S2") : Cihaz {
@@ -155,11 +166,63 @@ class AkisTest {
         val tel = AviSahte(resimler + ("kayik2" to yukle("kayik2")) + ("at" to yukle("at")))
         // Avı yalnız destede >=19 kart varken (ilk karar) yapılır; sonrasında eldeki en iyi üçlü konur.
         val ayar = BotAyar(tur = 1, hedefPuan = 0, renkliSeriAvi = true, aviMinDeste = 19, bitirBas = false)
-        Bot(tel, ayar, sablon, puanSablon).oyna()
+        try {
+            Bot(tel, ayar, sablon, puanSablon).oyna()
+        } catch (e: Durdur) {
+            // İkinci karar sahte telefonda sürdürülemez; yalnızca ilk av sırası denetlenir
+        }
         val sira = tel.dokunuslar.filter { !it.startsWith("A0") }.map { it.substringBefore(":") }
         assertTrue(tel.durumlar.any { it.contains("Seri avı") })
         // Kart At (A1), kart (A2), Evet (A3), çek (A4)
         assertEquals(listOf("A1", "A2", "A3", "A4"), sira.take(4))
+    }
+
+    /** Oyun kendiliğinden yeni oyuna geçer (Auto Restart): deste sayısı 16'dan 19'a çıkar. */
+    private class YeniOyunSahte(val r: Map<String, Frame>) : Cihaz {
+        var d = "E0"
+        var say = 0
+        val dokunuslar = ArrayList<String>()
+        val durumlar = ArrayList<String>()
+
+        override fun ekran(): Frame = r.getValue(mapOf("E0" to "tam2", "E1" to "tam1", "E2" to "iki")[d]!!)
+
+        override fun dokun(refX: Double, refY: Double) {
+            val el = Math.abs(refY - 300) < 20
+            dokunuslar.add("$d:${refX.toInt()},${refY.toInt()}")
+            if (el && ++say == 3) {
+                say = 0
+                d = if (d == "E0") "E1" else "E2"
+            }
+        }
+
+        override fun bekle(ms: Long) {}
+        override fun durum(metin: String) { durumlar.add(metin) }
+        override fun kaydet(kare: Frame, ad: String) {}
+    }
+
+    @Test
+    fun desteSayisiArtincaYeniOyunuAnlar() {
+        val tel = YeniOyunSahte(resimler)
+        val ayar = BotAyar(tur = 1, hedefPuan = 0, renkliSeriAvi = false, bitirBas = false)
+        try {
+            Bot(tel, ayar, sablon, puanSablon).oyna()
+        } catch (e: Durdur) {
+            // Sahte telefonda son durumda deste sayacı 19 kalıp kart gelmediği için çekme hatası beklenir
+            assertTrue(e.message!!, e.message!!.contains("çekilemiyor"))
+        }
+        assertTrue(tel.durumlar.any { it.contains("Yeni oyun başladı") })
+    }
+
+    @Test
+    fun yeniOyundaKartTakibiSifirlanipAviDevamEder() {
+        // Eski oyundan kalma "görülen kart" listesi yüzünden av kapanmamalı: yeni oyunda (deste 19) kart atılır
+        val tel = AviSahte(resimler + ("kayik2" to yukle("kayik2")) + ("at" to yukle("at")))
+        val ayar = BotAyar(tur = 1, hedefPuan = 0, renkliSeriAvi = true, aviMinDeste = 5, bitirBas = false)
+        try {
+            Bot(tel, ayar, sablon, puanSablon).oyna()
+        } catch (e: Durdur) {
+        }
+        assertTrue(tel.durumlar.any { it.contains("Seri avı") && it.contains("destede ~19") })
     }
 
     @Test
