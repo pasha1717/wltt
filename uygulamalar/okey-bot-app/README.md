@@ -18,6 +18,7 @@ Astra2 "Okey Kart Oyunu" etkinliğini telefondan oynar. Bilgisayar, Termux ya da
 
 ## Ayarlar
 
+- **Hedef puan (varsayılan 50):** Puan bu değere ulaşınca bot turu bitirir (Bitir, Evet) ve yeni tura geçer. 0 yazarsan deste bitene kadar oynar. Puan her hamleden sonra ekrandan okunur; okunamazsa durum yazısında "Puan okunamadı" görünür ve oyun deste bitene kadar sürer.
 - Kaç tur oynansın, bekleme çarpanı (oyun yetişemiyorsa 1,5 yap), tur bitince Bitir'e bas.
 - Kombinasyon değerleri: bot en yüksek değerli üçlüyü seçer. Bu değerler tahmindir (karışık renkli 3-4-5 = 30 puan, aynı renk daha yüksek biliniyor). Çalıştıktan sonra Galeri > OkeyYardimci klasöründe `okey_ozet_*.png` oluşur, her hamleden sonraki oyun penceresi görünür. Gerçek puanlara göre düzelt.
 - Kötü ellerde kart değiştir (deneysel): Kart At, kart, Evet sırasını varsayar. Beklenen pencere çıkmazsa bot durur.
@@ -33,7 +34,7 @@ export JAVA_HOME=/usr/lib/jvm/java-17-openjdk-amd64 ANDROID_HOME=$HOME/android-s
 ./gradlew testDebugUnitTest assembleDebug   # APK: app/build/outputs/apk/debug/app-debug.apk
 ```
 
-`local.properties` içinde `sdk.dir` olmalı. Testler gerçek ekran görüntüleriyle kart okumayı, pencere tanımayı ve sahte bir telefonla iki turluk tam akışı dener.
+`local.properties` içinde `sdk.dir` olmalı. Puan rakamlarının şablonları `araclar/puan_sablon_uret.py` ile Roboto yazı tipinden üretilir (oyun arayüzü Roboto kullanıyor). Testler gerçek ekran görüntüleriyle kart okumayı, pencere tanımayı ve sahte bir telefonla iki turluk tam akışı dener.
 
 ## Dikkat
 

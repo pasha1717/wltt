@@ -21,6 +21,8 @@ class BotAyar(
     val agirlik: Map<String, Double> = Strateji.VARSAYILAN,
     val enFazlaHamle: Int = 40,
     val desteBoyutu: Int = 24,
+    /** Puan bu değere ulaşınca turu bitirir. 0: sonuna kadar oyna. */
+    val hedefPuan: Int = 50,
 )
 
 object Konum {
@@ -33,7 +35,12 @@ object Konum {
     val PENCERE = intArrayOf(700, 215, 1280, 690)
 }
 
-class Bot(private val c: Cihaz, private val ayar: BotAyar, private val sablon: List<Sablon>) {
+class Bot(
+    private val c: Cihaz,
+    private val ayar: BotAyar,
+    private val sablon: List<Sablon>,
+    private val puanSablon: List<Sablon> = emptyList(),
+) {
     /** Her hamleden sonra alınan oyun penceresi görüntüleri (özet için). */
     val kareler = ArrayList<Frame>()
 
@@ -67,6 +74,30 @@ class Bot(private val c: Cihaz, private val ayar: BotAyar, private val sablon: L
             c.bekle(350)
         }
         return Pair(f, el)
+    }
+
+    /** Puan alanını iki kez okuyup aynı çıkarsa değeri verir. Okunamazsa null. */
+    private fun puanOku(): Int? {
+        if (puanSablon.isEmpty()) return null
+        var onceki: Int? = null
+        for (i in 0 until 3) {
+            val p = Vision.puanOku(c.ekran(), puanSablon)
+            if (p != null && p == onceki) return p
+            onceki = p
+            c.bekle(300)
+        }
+        return null
+    }
+
+    private fun hedefeUlasti(): Boolean {
+        if (ayar.hedefPuan <= 0) return false
+        val p = puanOku()
+        if (p == null) {
+            c.durum("Puan okunamadı")
+            return false
+        }
+        c.durum("Puan: $p")
+        return p >= ayar.hedefPuan
     }
 
     private fun yuvayaDokun(yuva: Int) {
@@ -104,6 +135,10 @@ class Bot(private val c: Cihaz, private val ayar: BotAyar, private val sablon: L
         var belirsiz = 0
         var hamle = 0
         var desteKalan = ayar.desteBoyutu
+        if (hedefeUlasti()) {
+            c.durum("Puan zaten ${ayar.hedefPuan} ve üstü: tur bitiriliyor")
+            return hamle
+        }
         while (hamle < ayar.enFazlaHamle) {
             val (img, el) = kararliEl()
             c.durum("El: ${yaz(el)}")
@@ -160,6 +195,10 @@ class Bot(private val c: Cihaz, private val ayar: BotAyar, private val sablon: L
             bekle(2200)
             kareler.add(Vision.kes(c.ekran(), Konum.PENCERE[0], Konum.PENCERE[1], Konum.PENCERE[2], Konum.PENCERE[3]))
             hamle++
+            if (hedefeUlasti()) {
+                c.durum("Puan ${ayar.hedefPuan}'e ulaştı: tur bitiriliyor")
+                return hamle
+            }
         }
         return hamle
     }

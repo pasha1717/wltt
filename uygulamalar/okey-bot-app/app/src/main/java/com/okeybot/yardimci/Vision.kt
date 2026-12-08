@@ -30,6 +30,10 @@ object Vision {
     const val IMZA_W = 16
     const val IMZA_H = 24
 
+    /** Puan alanındaki rakamların imza boyutu. */
+    const val SAYI_W = 10
+    const val SAYI_H = 16
+
     /** PIL'in HSV'si gibi: h, s, v hepsi 0-255. */
     fun rgbToHsv(c: Int, out: FloatArray) {
         val r = (c shr 16) and 255
@@ -288,14 +292,80 @@ object Vision {
         return Frame(w, h, px)
     }
 
+    /** "rakam oran değer değer ..." satırlarını okur (kart rakamları 16x24, puan rakamları 10x16). */
     fun sablonlariOku(metin: String): List<Sablon> {
         val liste = ArrayList<Sablon>()
         for (satir in metin.lines()) {
             val p = satir.trim().split(" ")
-            if (p.size < 2 + IMZA_W * IMZA_H) continue
-            val v = FloatArray(IMZA_W * IMZA_H) { p[2 + it].toInt() / 255f }
+            if (p.size < 4) continue
+            val v = FloatArray(p.size - 2) { p[2 + it].toInt() / 255f }
             liste.add(Sablon(p[0].toInt(), v, p[1].toFloat()))
         }
         return liste
+    }
+
+    /** Puan sayısını okur: 1066,626 - 1204,648 (kutunun içi). Okunamazsa null. */
+    fun puanOku(f: Frame, sablon: List<Sablon>): Int? = sayiOku(f, 1066, 626, 1204, 648, sablon)
+
+    /** Koyu zemindeki açık renkli (Roboto) rakamları tek tek ayırıp şablonla eşleştirir. */
+    fun sayiOku(f: Frame, x0r: Int, y0r: Int, x1r: Int, y1r: Int, sablon: List<Sablon>): Int? {
+        val sx = f.w / REF_W
+        val sy = f.h / REF_H
+        val x0 = (x0r * sx).toInt().coerceIn(0, f.w - 1)
+        val y0 = (y0r * sy).toInt().coerceIn(0, f.h - 1)
+        val x1 = (x1r * sx).toInt().coerceIn(x0 + 1, f.w)
+        val y1 = (y1r * sy).toInt().coerceIn(y0 + 1, f.h)
+        val w = x1 - x0
+        val h = y1 - y0
+        val lum = IntArray(w * h)
+        for (y in 0 until h) for (x in 0 until w) {
+            val c = f.px[(y0 + y) * f.w + x0 + x]
+            lum[y * w + x] = (((c shr 16) and 255) * 299 + ((c shr 8) and 255) * 587 + (c and 255) * 114) / 1000
+        }
+        val esik = 90
+        val kolon = BooleanArray(w) { x -> (0 until h).any { lum[it * w + x] > esik } }
+        val sonuc = StringBuilder()
+        var x = 0
+        while (x < w) {
+            if (!kolon[x]) {
+                x++
+                continue
+            }
+            var b = x
+            while (b < w && kolon[b]) b++
+            var r0 = h
+            var r1 = -1
+            var mx = 1
+            for (y in 0 until h) for (xx in x until b) {
+                val l = lum[y * w + xx]
+                if (l > esik) {
+                    if (y < r0) r0 = y
+                    if (y > r1) r1 = y
+                }
+                if (l > mx) mx = l
+            }
+            val gw = b - x
+            val gh = r1 - r0 + 1
+            x = b
+            if (gh < 4 || gw < 2) continue
+            val g = FloatArray(gw * gh) { i -> floor(lum[(r0 + i / gw) * w + (x - gw) + i % gw].toFloat() / mx * 255f) }
+            val kucuk = yenidenBoyutla(g, gw, gh, SAYI_W, SAYI_H)
+            for (i in kucuk.indices) kucuk[i] = kucuk[i].roundToInt().coerceIn(0, 255) / 255f
+            val oran = gw.toFloat() / gh
+            val en = FloatArray(10) { 9.9f }
+            for (s in sablon) {
+                if (s.v.size != kucuk.size) continue
+                var t = 0f
+                for (i in s.v.indices) t += abs(kucuk[i] - s.v[i])
+                val d = t / s.v.size + 0.6f * abs(oran - s.oran)
+                if (d < en[s.rakam]) en[s.rakam] = d
+            }
+            val sirali = en.indices.sortedBy { en[it] }
+            val birinci = sirali[0]
+            if (en[birinci] > 0.35f || en[sirali[1]] - en[birinci] < 0.02f) return null
+            sonuc.append(birinci)
+            if (sonuc.length > 4) return null
+        }
+        return if (sonuc.isEmpty()) null else sonuc.toString().toIntOrNull()
     }
 }

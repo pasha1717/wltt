@@ -23,6 +23,7 @@ class MainActivity : Activity() {
     private lateinit var izinYazisi: TextView
     private lateinit var turAlani: EditText
     private lateinit var hizAlani: EditText
+    private lateinit var hedefAlani: EditText
     private lateinit var degistirKutusu: CheckBox
     private lateinit var bitirKutusu: CheckBox
     private val agAlanlari = LinkedHashMap<String, EditText>()
@@ -101,6 +102,8 @@ class MainActivity : Activity() {
         kolon.addView(yazi("Ayarlar", 16f, Color.WHITE, true))
         turAlani = sayiAlani(ayar.tur.toString(), false)
         kolon.addView(satir("Kaç tur oynansın", turAlani))
+        hedefAlani = sayiAlani(ayar.hedefPuan.toString(), false)
+        kolon.addView(satir("Hedef puan: bu puana ulaşınca turu bitir (0: sonuna kadar oyna)", hedefAlani))
         hizAlani = sayiAlani(trim(ayar.hiz), true)
         kolon.addView(satir("Bekleme çarpanı (oyun yetişemiyorsa 1,5 yap)", hizAlani))
         bitirKutusu = CheckBox(this).apply {
@@ -173,6 +176,7 @@ class MainActivity : Activity() {
             degistir = degistirKutusu.isChecked,
             bitir = bitirKutusu.isChecked,
             ag = ag,
+            hedef = sayi(hedefAlani, 50f).toInt().coerceIn(0, 100000),
         )
         val mpm = getSystemService(MediaProjectionManager::class.java)
         @Suppress("DEPRECATION")

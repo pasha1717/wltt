@@ -8,6 +8,7 @@ import org.junit.Test
 /** Gerçek ekran görüntülerinden kurulan sahte bir telefonla tam oyun akışını dener. */
 class AkisTest {
     private val sablon = Vision.sablonlariOku(File("src/main/assets/sablon.txt").readText())
+    private val puanSablon = Vision.sablonlariOku(File("src/main/assets/puan_sablon.txt").readText())
 
     private fun yukle(ad: String): Frame {
         val dosya = File("src/test/resources/$ad.jpg")
@@ -21,10 +22,10 @@ class AkisTest {
         return Frame(w, h, px)
     }
 
-    private val resimler = listOf("bos", "tam1", "iki", "tam2", "bitir").associateWith { yukle(it) }
+    private val resimler = listOf("bos", "tam1", "iki", "tam2", "bitir", "bir").associateWith { yukle(it) }
 
     /** S0 boş el, S1 dolu el, S2 üç kart ortada, S3 yeni el, S4 iki kart kaldı, DLG Bitir penceresi. */
-    private class Sahte(val r: Map<String, Frame>) : Cihaz {
+    private class Sahte(val r: Map<String, Frame>, val ilkHamleSonrasi: String = "S2") : Cihaz {
         var d = "S0"
         var say = 0
         var tur = 0
@@ -32,7 +33,7 @@ class AkisTest {
         val durumlar = ArrayList<String>()
 
         override fun ekran(): Frame = r.getValue(
-            mapOf("S0" to "bos", "S1" to "tam1", "S2" to "iki", "S3" to "tam2", "S4" to "iki", "DLG" to "bitir")[d]!!,
+            mapOf("S0" to "bos", "S1" to "tam1", "S2" to "iki", "S3" to "tam2", "S4" to "iki", "S5" to "bir", "DLG" to "bitir")[d]!!,
         )
 
         override fun dokun(refX: Double, refY: Double) {
@@ -43,10 +44,10 @@ class AkisTest {
             dokunuslar.add("$d:${refX.toInt()},${refY.toInt()}")
             when {
                 d == "S0" && deste -> d = "S1"
-                d == "S1" && el -> if (++say == 3) { d = "S2"; say = 0 }
+                d == "S1" && el -> if (++say == 3) { d = ilkHamleSonrasi; say = 0 }
                 d == "S2" && deste -> d = "S3"
                 d == "S3" && el -> if (++say == 3) { d = "S4"; say = 0 }
-                d == "S4" && bitir -> d = "DLG"
+                (d == "S4" || d == "S5") && bitir -> d = "DLG"
                 d == "DLG" && evet -> { d = "S0"; tur++ }
             }
         }
@@ -69,6 +70,35 @@ class AkisTest {
         val ilkUc = tel.dokunuslar.filter { it.startsWith("S1:") }.take(3)
         assertEquals(listOf("S1:985,300", "S1:1086,300", "S1:1187,300"), ilkUc)
         assertTrue(tel.durumlar.any { it.contains("Tur 2 bitirildi") })
+    }
+
+    @Test
+    fun hedefPuanaUlasincaTuruBitirir() {
+        // İlk hamleden sonra ekranda Puan 90 görünür: 50 hedefini geçti, çekmeden Bitir + Evet.
+        val tel = Sahte(resimler, ilkHamleSonrasi = "S5")
+        val bot = Bot(tel, BotAyar(tur = 1, hedefPuan = 50), sablon, puanSablon)
+        assertEquals(1, bot.oyna())
+        assertEquals(1, tel.tur)
+        assertEquals("S0", tel.d)
+        assertTrue(tel.dokunuslar.none { it.startsWith("S5:800,598") })
+        assertTrue(tel.durumlar.any { it.contains("Puan: 90") })
+    }
+
+    @Test
+    fun hedefPuanSifirsaSonunaKadarOynar() {
+        val tel = Sahte(resimler)
+        val bot = Bot(tel, BotAyar(tur = 1, hedefPuan = 0), sablon, puanSablon)
+        assertEquals(2, bot.oyna())
+        assertEquals(1, tel.tur)
+    }
+
+    @Test
+    fun hedefAltindaOynamayaDevamEder() {
+        // Puan 30 (<50): ikinci hamle de yapılır
+        val tel = Sahte(resimler)
+        val bot = Bot(tel, BotAyar(tur = 1, hedefPuan = 50), sablon, puanSablon)
+        assertEquals(2, bot.oyna())
+        assertTrue(tel.durumlar.any { it.contains("Puan: 30") })
     }
 
     @Test

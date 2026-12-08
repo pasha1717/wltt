@@ -72,6 +72,7 @@ class BotService : Service() {
     private var durumYazisi: TextView? = null
     private var dugme: Button? = null
     private var sablon: List<Sablon> = emptyList()
+    private var puanSablon: List<Sablon> = emptyList()
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -86,6 +87,7 @@ class BotService : Service() {
         }
         bildirimle()
         sablon = assets.open("sablon.txt").bufferedReader().use { Vision.sablonlariOku(it.readText()) }
+        puanSablon = assets.open("puan_sablon.txt").bufferedReader().use { Vision.sablonlariOku(it.readText()) }
         try {
             projeksiyon = getSystemService(MediaProjectionManager::class.java).getMediaProjection(kod, veri)
         } catch (e: Exception) {
@@ -288,7 +290,7 @@ class BotService : Service() {
         dugme?.text = "■ Durdur"
         val ayar = Ayarlar.yukle(this)
         thread(name = "okey-bot") {
-            val bot = Bot(ServisCihaz(acc), ayar, sablon)
+            val bot = Bot(ServisCihaz(acc), ayar, sablon, puanSablon)
             try {
                 val n = bot.oyna()
                 durum("Bitti. $n hamle yapıldı.")

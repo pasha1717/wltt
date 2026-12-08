@@ -15,12 +15,13 @@ object Ayarlar {
             degistir = sp.getBoolean("degistir", false),
             bitirBas = sp.getBoolean("bitir", true),
             agirlik = ag,
+            hedefPuan = sp.getInt("hedef", 50).coerceIn(0, 100000),
         )
     }
 
-    fun kaydet(ctx: Context, tur: Int, hiz: Float, degistir: Boolean, bitir: Boolean, ag: Map<String, Float>) {
+    fun kaydet(ctx: Context, tur: Int, hiz: Float, degistir: Boolean, bitir: Boolean, ag: Map<String, Float>, hedef: Int) {
         val e = ctx.getSharedPreferences(DOSYA, Context.MODE_PRIVATE).edit()
-        e.putInt("tur", tur).putFloat("hiz", hiz).putBoolean("degistir", degistir).putBoolean("bitir", bitir)
+        e.putInt("tur", tur).putFloat("hiz", hiz).putBoolean("degistir", degistir).putBoolean("bitir", bitir).putInt("hedef", hedef)
         for ((k, v) in ag) e.putFloat("ag_$k", v)
         e.apply()
     }

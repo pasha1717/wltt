@@ -3,6 +3,7 @@ package com.okeybot.yardimci
 import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
 import org.junit.Test
 
@@ -54,6 +55,37 @@ class GorusTest {
         val y = Vision.kartOku(resim("bir"), Konum.ELX[4], Konum.ELY, sablonsuz)
         assertEquals(1, (y as Yuva.Dolu).sayi)
         assertEquals("mavi", y.renk)
+    }
+
+    private val puanSablon = Vision.sablonlariOku(File("src/main/assets/puan_sablon.txt").readText())
+
+    @Test
+    fun puanYarimCozunurluktedeYanlisOkumaz() {
+        // Yarı çözünürlükte okuyamayabilir (null) ama asla yanlış sayı vermemeli.
+        val beklenen = mapOf("tam1" to 0, "iki" to 30, "tam2" to 30, "bitir" to 50, "at" to 0, "bir" to 90, "bos" to 0)
+        for ((ad, deger) in beklenen) {
+            val p = Vision.puanOku(resim(ad), puanSablon)
+            assertTrue("$ad: $p", p == null || p == deger)
+        }
+    }
+
+    @Test
+    fun puanTamCozunurluktenOkunur() {
+        val klasor = File("/root/.claude/uploads/28373a56-d3f1-59c7-a84c-c32cfe70e6b6")
+        assumeTrue(klasor.isDirectory)
+        fun p(ad: String) = Vision.puanOku(yukle(File(klasor, ad)), puanSablon)
+        assertEquals(0, p("4c15fd64-image.jpg"))
+        assertEquals(0, p("7cdf3dcb-image.jpg"))
+        assertEquals(30, p("42139dd4-image.jpg"))
+        assertEquals(30, p("7130eb16-image.jpg"))
+        assertEquals(50, p("f6df6195-image.jpg"))
+        assertEquals(0, p("6a4a9b09-image.jpg"))
+        assertEquals(90, p("6c0fc45d-image.png"))
+    }
+
+    @Test
+    fun puanSablonlariTamdir() {
+        assertEquals((0..9).toSet(), puanSablon.map { it.rakam }.toSet())
     }
 
     @Test
