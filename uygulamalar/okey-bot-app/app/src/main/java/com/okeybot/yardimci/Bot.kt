@@ -247,14 +247,14 @@ class Bot(
             val karar = Strateji.karar(kartlar, goruldu, desteKalan, ayar.agirlik, ayar.renkliSeriAvi && !desteBitti && (deste != null || atilan < ayar.desteBoyutu), ayar.aviMinDeste)
             if (karar is Strateji.Karar.Degistir) {
                 val atilacak = kartlar.getValue(karar.yuva)
-                c.durum("Seri avı: ${atilacak.sayi}${atilacak.renk[0]} atılıyor (destede ~$desteKalan kart)")
+                c.durum("Puanlı üçlü yok: ${atilacak.sayi}${atilacak.renk[0]} atılıyor (destede ~$desteKalan kart)")
                 kartDegistir(karar.yuva, atilacak)
                 atilan++
                 continue
             }
             val secim = (karar as Strateji.Karar.Yerlestir).secim
             val ad = secim.yuvalar.joinToString(" + ") { "${kartlar[it]!!.sayi}${kartlar[it]!!.renk[0]}" }
-            c.durum("Seçilen: $ad (${secim.tip}) [av ${if (ayar.renkliSeriAvi) "açık" else "KAPALI"}, deste $desteKalan${if (desteBitti) ", bitti" else ""}]")
+            c.durum("Seçilen: $ad (${secim.tip}) [deste $desteKalan${if (desteBitti) ", bitti" else ""}]")
             for (i in secim.yuvalar) yuvayaDokun(i)
             bekle(2200)
             kareler.add(pencereKes(ekranAl()))

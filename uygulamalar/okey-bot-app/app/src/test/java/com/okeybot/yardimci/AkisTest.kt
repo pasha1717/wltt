@@ -172,7 +172,7 @@ class AkisTest {
             // İkinci karar sahte telefonda sürdürülemez; yalnızca ilk av sırası denetlenir
         }
         val sira = tel.dokunuslar.filter { !it.startsWith("A0") }.map { it.substringBefore(":") }
-        assertTrue(tel.durumlar.any { it.contains("Seri avı") })
+        assertTrue(tel.durumlar.any { it.contains("Puanlı üçlü yok") })
         // Kart At (A1), kart (A2), Evet (A3), çek (A4)
         assertEquals(listOf("A1", "A2", "A3", "A4"), sira.take(4))
     }
@@ -222,7 +222,7 @@ class AkisTest {
             Bot(tel, ayar, sablon, puanSablon).oyna()
         } catch (e: Durdur) {
         }
-        assertTrue(tel.durumlar.any { it.contains("Seri avı") && it.contains("destede ~19") })
+        assertTrue(tel.durumlar.any { it.contains("Puanlı üçlü yok") && it.contains("destede ~19") })
     }
 
     @Test

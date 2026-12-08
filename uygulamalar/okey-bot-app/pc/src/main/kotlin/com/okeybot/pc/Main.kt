@@ -29,7 +29,7 @@ class Pencere {
     private val mod = JComboBox(arrayOf("Okey kart oyunu", "Metin kesici")).apply { selectedIndex = al("mod", "0").toInt() }
     private val tur = JTextField(al("tur", "3"))
     private val hiz = JTextField(al("hiz", "1.0"))
-    private val avi = JCheckBox("Aynı renk seri avı", al("avi", "true").toBoolean())
+    private val avi = JCheckBox("Puanlı üçlü yoksa kart at, yenisini çek", al("avi", "true").toBoolean())
     private val aviMin = JTextField(al("aviMin", "5"))
     private val hedef = JTextField(al("hedef", "50"))
     private val bitir = JCheckBox("Tur sonunda Bitir + Evet", al("bitir", "true").toBoolean())

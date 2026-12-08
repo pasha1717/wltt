@@ -92,9 +92,27 @@ object Strateji {
         return kartlar.keys.sorted().maxByOrNull { y -> seriPotansiyeli(el - kartlar.getValue(y), goruldu) }!!
     }
 
+    /** Elde kalan kartların ileride puanlı üçlü olma ihtimali: aynı renk, aynı rakam, yakın rakam çiftleri. */
+    fun yakinlik(el: Collection<Kart>): Int {
+        val l = el.toList()
+        var p = 0
+        for (i in l.indices) for (j in i + 1 until l.size) {
+            val a = l[i]
+            val b = l[j]
+            if (a.renk == b.renk) p += 2
+            if (a.sayi == b.sayi) p += 2
+            if (abs(a.sayi - b.sayi) in 1..2) p += 2 - abs(a.sayi - b.sayi) + 1
+        }
+        return p
+    }
+
+    /** Atılınca kalan kartların birbirine en yakın olduğu kartın yuvası. */
+    fun puansizdaAtilacak(kartlar: Map<Int, Kart>): Int =
+        kartlar.keys.sorted().maxByOrNull { y -> yakinlik(kartlar.filterKeys { it != y }.values) }!!
+
     /**
-     * Aynı renk ardışık üçlü (renkli seri) varsa onu koy. Yoksa, destede yeterince kart varken gereksiz kartı at,
-     * yeni kart çek. Deste azalınca eldeki en iyi üçlüyü koy.
+     * Puan getiren bir üçlü (aynı renk, seri, aynı rakam) varsa en iyisini koy. Hiçbiri yoksa ve destede yeterince
+     * kart varsa en gereksiz kartı at, yeni kart çek; boşa "yok" üçlüsü koyma. Deste azalınca eldeki en iyiyi koy.
      */
     fun karar(
         kartlar: Map<Int, Kart>,
@@ -105,7 +123,7 @@ object Strateji {
         aviMinDeste: Int,
     ): Karar {
         val en = enIyiUclu(kartlar, ag)
-        if (!avAcik || kartlar.size < 5 || en.tip == "renkli_seri" || desteKalan < aviMinDeste) return Karar.Yerlestir(en)
-        return Karar.Degistir(atilacakKart(kartlar, goruldu))
+        if (!avAcik || kartlar.size < 5 || en.tip != "yok" || desteKalan < aviMinDeste) return Karar.Yerlestir(en)
+        return Karar.Degistir(puansizdaAtilacak(kartlar))
     }
 }
