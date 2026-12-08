@@ -118,6 +118,50 @@ class AkisTest {
         }
     }
 
+    /** Seri avı: Kart At, kart, Evet sırası; atılan kartın yuvası boşalınca desteden çeker. */
+    private class AviSahte(val r: Map<String, Frame>) : Cihaz {
+        var d = "A0"
+        var say = 0
+        val dokunuslar = ArrayList<String>()
+        val durumlar = ArrayList<String>()
+
+        override fun ekran(): Frame = r.getValue(
+            mapOf("A0" to "bos", "A1" to "kayik2", "A2" to "kayik2", "A3" to "at", "A4" to "bos", "A5" to "tam1", "A6" to "iki")[d]!!,
+        )
+
+        override fun dokun(refX: Double, refY: Double) {
+            val deste = Math.abs(refX - 800) < 40 && Math.abs(refY - 598) < 30
+            val kartAt = Math.abs(refX - 1160) < 60 && Math.abs(refY - 712) < 20
+            val el = Math.abs(refY - 300) < 20
+            val evet = Math.abs(refX - 919) < 40 && Math.abs(refY - 531) < 20
+            dokunuslar.add("$d:${refX.toInt()},${refY.toInt()}")
+            when {
+                d == "A0" && deste -> d = "A1"
+                d == "A1" && kartAt -> d = "A2"
+                d == "A2" && el -> d = "A3"
+                d == "A3" && evet -> d = "A4"
+                d == "A4" && deste -> d = "A5"
+                d == "A5" && el -> if (++say == 3) { d = "A6"; say = 0 }
+            }
+        }
+
+        override fun bekle(ms: Long) {}
+        override fun durum(metin: String) { durumlar.add(metin) }
+        override fun kaydet(kare: Frame, ad: String) {}
+    }
+
+    @Test
+    fun seriYokkenKartAtarVeCeker() {
+        val tel = AviSahte(resimler + ("kayik2" to yukle("kayik2")) + ("at" to yukle("at")))
+        // Avı yalnız destede >=19 kart varken (ilk karar) yapılır; sonrasında eldeki en iyi üçlü konur.
+        val ayar = BotAyar(tur = 1, hedefPuan = 0, renkliSeriAvi = true, aviMinDeste = 19, bitirBas = false)
+        Bot(tel, ayar, sablon, puanSablon).oyna()
+        val sira = tel.dokunuslar.filter { !it.startsWith("A0") }.map { it.substringBefore(":") }
+        assertTrue(tel.durumlar.any { it.contains("Seri avı") })
+        // Kart At (A1), kart (A2), Evet (A3), çek (A4)
+        assertEquals(listOf("A1", "A2", "A3", "A4"), sira.take(4))
+    }
+
     @Test
     fun beklenmedikPenceredeDokunmaz() {
         val tel = Sahte(resimler)

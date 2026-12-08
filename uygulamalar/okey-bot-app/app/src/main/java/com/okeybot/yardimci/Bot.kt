@@ -18,7 +18,10 @@ interface Cihaz {
 class BotAyar(
     val tur: Int = 3,
     val hiz: Double = 1.0,
-    val degistir: Boolean = false,
+    /** Aynı renk seri avı: seri yokken gereksiz kartı atıp yeni kart çeker. */
+    val renkliSeriAvi: Boolean = false,
+    /** Destede bu kadar kart kalınca avı bırakıp eldeki en iyi üçlüyü koyar. */
+    val aviMinDeste: Int = 5,
     val bitirBas: Boolean = true,
     val agirlik: Map<String, Double> = Strateji.VARSAYILAN,
     val enFazlaHamle: Int = 40,
@@ -137,13 +140,18 @@ class Bot(
         return false
     }
 
-    private fun kartDegistir(yuva: Int) {
+    /** Kart At, kart, Evet. Kart gerçekten gitmediyse ya da pencere çıkmadıysa durur. */
+    private fun kartDegistir(yuva: Int, eski: Kart) {
         dokun(Konum.KART_AT)
         bekle(500)
         yuvayaDokun(yuva)
         if (!diyalogBekle("at")) throw Durdur("Kart At sonrası 'kartı at' penceresi çıkmadı. Sıra farklı olabilir.")
         dokun(Konum.EVET)
         bekle(800)
+        val y = kararliEl().second[yuva]
+        if (y is Yuva.Dolu && y.sayi == eski.sayi && y.renk == eski.renk) {
+            throw Durdur("Kart atılamadı: ${eski.sayi}${eski.renk[0]} yerinde duruyor.")
+        }
     }
 
     private fun turBitir() {
@@ -158,7 +166,8 @@ class Bot(
         var cekBasarisiz = 0
         var belirsiz = 0
         var hamle = 0
-        var desteKalan = ayar.desteBoyutu
+        val goruldu = HashSet<Kart>()
+        var atilan = 0
         if (hedefeUlasti()) {
             c.durum("Puan zaten ${ayar.hedefPuan} ve üstü: tur bitiriliyor")
             return hamle
@@ -183,6 +192,7 @@ class Bot(
             belirsiz = 0
             val kartlar = HashMap<Int, Kart>()
             el.forEachIndexed { i, y -> if (y is Yuva.Dolu) kartlar[i] = Kart(y.sayi!!, y.renk) }
+            goruldu.addAll(kartlar.values)
             if (kartlar.isEmpty() && desteBitti) return hamle
             if (kartlar.size < el.size && !desteBitti) {
                 val once = yaz(el)
@@ -197,7 +207,6 @@ class Bot(
                     }
                 } else {
                     cekBasarisiz = 0
-                    desteKalan--
                 }
                 continue
             }
@@ -206,13 +215,16 @@ class Bot(
                 kareler.add(pencereKes(ekranAl()))
                 return hamle
             }
-            val secim = Strateji.enIyiUclu(kartlar, ayar.agirlik)
-            if (ayar.degistir && kartlar.size == 5 && desteKalan >= 6 && secim.tip in listOf("yok", "cift")) {
-                val yuva = Strateji.degistirilecek(kartlar)
-                c.durum("${kartlar[yuva]!!.sayi}${kartlar[yuva]!!.renk[0]} kartı değiştiriliyor")
-                kartDegistir(yuva)
+            val desteKalan = ayar.desteBoyutu - goruldu.size
+            val karar = Strateji.karar(kartlar, goruldu, desteKalan, ayar.agirlik, ayar.renkliSeriAvi && !desteBitti && atilan < ayar.desteBoyutu, ayar.aviMinDeste)
+            if (karar is Strateji.Karar.Degistir) {
+                val atilacak = kartlar.getValue(karar.yuva)
+                c.durum("Seri avı: ${atilacak.sayi}${atilacak.renk[0]} atılıyor (destede ~$desteKalan kart)")
+                kartDegistir(karar.yuva, atilacak)
+                atilan++
                 continue
             }
+            val secim = (karar as Strateji.Karar.Yerlestir).secim
             val ad = secim.yuvalar.joinToString(" + ") { "${kartlar[it]!!.sayi}${kartlar[it]!!.renk[0]}" }
             c.durum("Seçilen: $ad (${secim.tip})")
             for (i in secim.yuvalar) yuvayaDokun(i)

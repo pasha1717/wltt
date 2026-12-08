@@ -160,6 +160,52 @@ class GorusTest {
         assertEquals("yok", Strateji.tip(listOf(Kart(1, "mavi"), Kart(5, "sari"), Kart(8, "kirmizi"))))
     }
 
+    private fun k(sayi: Int, renk: String) = Kart(sayi, renk)
+
+    @Test
+    fun renkliSeriVarsaHemenKoyar() {
+        val el = mapOf(0 to k(3, "mavi"), 1 to k(4, "mavi"), 2 to k(5, "mavi"), 3 to k(1, "sari"), 4 to k(8, "kirmizi"))
+        val g = el.values.toSet()
+        val kr = Strateji.karar(el, g, 19, Strateji.VARSAYILAN, true, 5)
+        assertTrue(kr is Strateji.Karar.Yerlestir)
+        assertEquals("renkli_seri", (kr as Strateji.Karar.Yerlestir).secim.tip)
+        assertEquals(listOf(0, 1, 2), kr.secim.yuvalar)
+    }
+
+    @Test
+    fun seriYoksaGereksizKartiAtar() {
+        // 3m 4m yan yana: bunlar kalmalı, ilgisiz üç karttan biri atılmalı
+        val el = mapOf(0 to k(3, "mavi"), 1 to k(4, "mavi"), 2 to k(8, "kirmizi"), 3 to k(1, "sari"), 4 to k(6, "sari"))
+        val kr = Strateji.karar(el, el.values.toSet(), 19, Strateji.VARSAYILAN, true, 5)
+        assertTrue(kr is Strateji.Karar.Degistir)
+        val yuva = (kr as Strateji.Karar.Degistir).yuva
+        assertTrue("atılan yuva $yuva", yuva in listOf(2, 3, 4))
+    }
+
+    @Test
+    fun olmusPencereleriHesabaKatmaz() {
+        // 4m'nin tamamlayıcıları 3m,5m,2m,6m: 5m ve 2m görüldüyse 4m için yalnız (3,4,5)/(2,3,4)/(4,5,6) ölü, (3,... kalan
+        val el = setOf(k(3, "mavi"), k(4, "mavi"))
+        val hicGorulmedi = Strateji.seriPotansiyeli(el, el)
+        val goruldu = el + k(5, "mavi") + k(2, "mavi")
+        val olu = Strateji.seriPotansiyeli(el, goruldu)
+        assertTrue("$hicGorulmedi > $olu", hicGorulmedi > olu)
+    }
+
+    @Test
+    fun desteAzalincaAviBirakilir() {
+        val el = mapOf(0 to k(3, "mavi"), 1 to k(4, "mavi"), 2 to k(8, "kirmizi"), 3 to k(1, "sari"), 4 to k(6, "sari"))
+        val kr = Strateji.karar(el, el.values.toSet(), 4, Strateji.VARSAYILAN, true, 5)
+        assertTrue(kr is Strateji.Karar.Yerlestir)
+    }
+
+    @Test
+    fun aviKapaliysaAtmaz() {
+        val el = mapOf(0 to k(3, "mavi"), 1 to k(4, "mavi"), 2 to k(8, "kirmizi"), 3 to k(1, "sari"), 4 to k(6, "sari"))
+        val kr = Strateji.karar(el, el.values.toSet(), 19, Strateji.VARSAYILAN, false, 5)
+        assertTrue(kr is Strateji.Karar.Yerlestir)
+    }
+
     @Test
     fun enIyiUcluRakamSirasiyla() {
         val kartlar = mapOf(0 to Kart(6, "kirmizi"), 1 to Kart(7, "mavi"), 2 to Kart(2, "sari"), 3 to Kart(3, "mavi"), 4 to Kart(8, "mavi"))

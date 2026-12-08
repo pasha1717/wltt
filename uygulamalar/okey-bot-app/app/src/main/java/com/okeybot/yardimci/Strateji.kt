@@ -62,6 +62,56 @@ object Strateji {
         return Secim(secilen.yuvalar.sortedBy { kartlar.getValue(it).sayi }, secilen.tip, secilen.deger)
     }
 
+    sealed class Karar {
+        class Yerlestir(val secim: Secim) : Karar()
+        class Degistir(val yuva: Int) : Karar()
+    }
+
+    val RENKLER = listOf("kirmizi", "sari", "mavi")
+
+    /**
+     * Elde kalan kartlarla aynı renk ardışık üçlüye (renkli seri) ne kadar yakınız.
+     * Deste 24 kart: 1-8 rakamları x 3 renk, her kart bir tane. Görülmüş (atılmış ya da kullanılmış) bir kart
+     * desteye geri dönmez; eksik kartlarından biri görülmüş bir pencere artık tamamlanamaz ("ölü").
+     */
+    fun seriPotansiyeli(el: Set<Kart>, goruldu: Set<Kart>): Double {
+        var d = 0.0
+        for (renk in RENKLER) for (n in 1..6) {
+            val pencere = listOf(Kart(n, renk), Kart(n + 1, renk), Kart(n + 2, renk))
+            if (pencere.any { it !in el && it in goruldu }) continue
+            d += when (pencere.count { it in el }) {
+                3 -> 1000.0
+                2 -> 10.0
+                1 -> 1.0
+                else -> 0.0
+            }
+        }
+        return d
+    }
+
+    /** Atılınca elde kalan kartların seri potansiyeli en yüksek kalan kartın yuvası. */
+    fun atilacakKart(kartlar: Map<Int, Kart>, goruldu: Set<Kart>): Int {
+        val el = kartlar.values.toSet()
+        return kartlar.keys.sorted().maxByOrNull { y -> seriPotansiyeli(el - kartlar.getValue(y), goruldu) }!!
+    }
+
+    /**
+     * Aynı renk ardışık üçlü (renkli seri) varsa onu koy. Yoksa, destede yeterince kart varken gereksiz kartı at,
+     * yeni kart çek. Deste azalınca eldeki en iyi üçlüyü koy.
+     */
+    fun karar(
+        kartlar: Map<Int, Kart>,
+        goruldu: Set<Kart>,
+        desteKalan: Int,
+        ag: Map<String, Double>,
+        avAcik: Boolean,
+        aviMinDeste: Int,
+    ): Karar {
+        val en = enIyiUclu(kartlar, ag)
+        if (!avAcik || kartlar.size < 5 || en.tip == "renkli_seri" || desteKalan < aviMinDeste) return Karar.Yerlestir(en)
+        return Karar.Degistir(atilacakKart(kartlar, goruldu))
+    }
+
     /** Elde en az işe yarayan kartın yuvası. */
     fun degistirilecek(kartlar: Map<Int, Kart>): Int {
         fun potansiyel(a: Kart, b: Kart): Double {

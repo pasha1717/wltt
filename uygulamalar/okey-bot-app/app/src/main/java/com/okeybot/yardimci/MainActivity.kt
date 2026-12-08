@@ -24,7 +24,8 @@ class MainActivity : Activity() {
     private lateinit var turAlani: EditText
     private lateinit var hizAlani: EditText
     private lateinit var hedefAlani: EditText
-    private lateinit var degistirKutusu: CheckBox
+    private lateinit var aviKutusu: CheckBox
+    private lateinit var aviMinAlani: EditText
     private lateinit var bitirKutusu: CheckBox
     private val agAlanlari = LinkedHashMap<String, EditText>()
 
@@ -112,12 +113,14 @@ class MainActivity : Activity() {
             isChecked = ayar.bitirBas
         }
         kolon.addView(bitirKutusu)
-        degistirKutusu = CheckBox(this).apply {
-            text = "Kötü ellerde kart değiştir (deneysel)"
+        aviKutusu = CheckBox(this).apply {
+            text = "Aynı renk seri avı: seri yoksa gereksiz kartı at (Kart At), yeni kart çek"
             setTextColor(Color.WHITE)
-            isChecked = ayar.degistir
+            isChecked = ayar.renkliSeriAvi
         }
-        kolon.addView(degistirKutusu)
+        kolon.addView(aviKutusu)
+        aviMinAlani = sayiAlani(ayar.aviMinDeste.toString(), false)
+        kolon.addView(satir("Destede bu kadar kart kalınca avı bırak, eldeki en iyiyi koy", aviMinAlani))
 
         kolon.addView(yazi("Kombinasyon değerleri", 16f, Color.WHITE, true))
         kolon.addView(yazi("Bot en yüksek değerli üçlüyü seçer. Bunlar tahmindir. Galeri > OkeyYardimci klasöründeki özetten gerçek puanlara bakıp düzelt.", 13f, soluk))
@@ -173,7 +176,8 @@ class MainActivity : Activity() {
             this,
             tur = sayi(turAlani, 3f).toInt().coerceIn(1, 200),
             hiz = sayi(hizAlani, 1f).coerceIn(0.5f, 4f),
-            degistir = degistirKutusu.isChecked,
+            avi = aviKutusu.isChecked,
+            aviMin = sayi(aviMinAlani, 5f).toInt().coerceIn(0, 24),
             bitir = bitirKutusu.isChecked,
             ag = ag,
             hedef = sayi(hedefAlani, 50f).toInt().coerceIn(0, 100000),
