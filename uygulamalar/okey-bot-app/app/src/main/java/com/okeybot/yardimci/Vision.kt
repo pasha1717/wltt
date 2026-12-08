@@ -10,8 +10,8 @@ import kotlin.math.roundToInt
 const val REF_W = 2000.0
 const val REF_H = 923.0
 
-/** Bilinen rakamların hepsi bundan geniş. Daha dar bir rakam 1'dir. */
-const val DAR_ORAN = 0.52f
+/** 2-8 rakamlarının hepsi bundan geniş. 1 şablonu yokken tanınmayan daha dar bir rakam 1 sayılır. */
+const val DAR_ORAN = 0.60f
 
 class Frame(val w: Int, val h: Int, val px: IntArray)
 
@@ -185,7 +185,6 @@ object Vision {
 
     fun rakamTani(imza: Imza?, sablon: List<Sablon>): Int? {
         if (imza == null) return null
-        if (imza.oran < DAR_ORAN) return 1
         var sayi: Int? = null
         var uzaklik = 9.9f
         for (s in sablon) {
@@ -197,7 +196,11 @@ object Vision {
                 sayi = s.rakam
             }
         }
-        return if (uzaklik > 0.22f) null else sayi
+        if (uzaklik > 0.22f) {
+            if (imza.oran < DAR_ORAN && sablon.none { it.rakam == 1 }) return 1
+            return null
+        }
+        return sayi
     }
 
     /** Boş yuva, kart ya da belirsiz. Rakam tanınamazsa Dolu(renk, null) döner. */

@@ -58,7 +58,7 @@ Bot kombinasyonları `okey_bot.py` içindeki `agirlik` değerleriyle sıralar. B
 
 ## Tanımadığı kart
 
-Şablonlar 2-8 için hazır. 1 çıkınca bot durur ve komutu yazar. Öğretmek için:
+Şablonlar 1-8 için hazır. Yine de tanımadığı bir kart çıkarsa bot durur ve komutu yazar. Öğretmek için:
 
 ```bash
 python okey_bot.py --sablon-ekle kayit/bilinmeyen_XXXX_ekran.jpg --kart 2 --rakam 1

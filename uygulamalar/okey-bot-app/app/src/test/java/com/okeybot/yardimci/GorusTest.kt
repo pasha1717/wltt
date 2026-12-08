@@ -33,7 +33,7 @@ class GorusTest {
 
     @Test
     fun sablonlarYuklenir() {
-        assertEquals(setOf(2, 3, 4, 5, 6, 7, 8), sablon.map { it.rakam }.toSet())
+        assertEquals(setOf(1, 2, 3, 4, 5, 6, 7, 8), sablon.map { it.rakam }.toSet())
     }
 
     @Test
@@ -44,6 +44,16 @@ class GorusTest {
         assertEquals("6k - - - 8m", el(resim("iki")))
         assertEquals("- - - - -", el(resim("bos")))
         assertEquals("- 3s 6m - -", el(resim("bitir")))
+        assertEquals("2s 6s 8s 7s 1m", el(resim("bir")))
+    }
+
+    @Test
+    fun birSablonsuzDaTanir() {
+        // 1 şablonu olmadan da dar rakam 1 sayılır
+        val sablonsuz = sablon.filter { it.rakam != 1 }
+        val y = Vision.kartOku(resim("bir"), Konum.ELX[4], Konum.ELY, sablonsuz)
+        assertEquals(1, (y as Yuva.Dolu).sayi)
+        assertEquals("mavi", y.renk)
     }
 
     @Test

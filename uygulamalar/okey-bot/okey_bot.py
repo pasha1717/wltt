@@ -156,14 +156,14 @@ def rakam_tani(imza, sablon):
     if imza is None or not sablon:
         return None, 9.9
     im, oran = imza
-    if oran < 0.52:  # bilinen rakamların hepsi daha geniş; bu kadar dar olan 1'dir
-        return 1, 0.0
     en_iyi, uzaklik = None, 9.9
     for sayi, liste in sablon.items():
         for s_im, s_oran in liste:
             d = float(np.abs(im - s_im).mean()) + 0.6 * abs(oran - s_oran)
             if d < uzaklik:
                 en_iyi, uzaklik = sayi, d
+    if uzaklik > 0.22 and oran < 0.60 and 1 not in sablon:
+        return 1, 0.0  # 1 şablonu yokken: tanınmayan dar rakam 1'dir (2-8'in hepsi 0.66'dan geniş)
     return en_iyi, uzaklik
 
 
