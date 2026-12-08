@@ -254,7 +254,7 @@ class Bot(
             }
             val secim = (karar as Strateji.Karar.Yerlestir).secim
             val ad = secim.yuvalar.joinToString(" + ") { "${kartlar[it]!!.sayi}${kartlar[it]!!.renk[0]}" }
-            c.durum("Seçilen: $ad (${secim.tip})")
+            c.durum("Seçilen: $ad (${secim.tip}) [av ${if (ayar.renkliSeriAvi) "açık" else "KAPALI"}, deste $desteKalan${if (desteBitti) ", bitti" else ""}]")
             for (i in secim.yuvalar) yuvayaDokun(i)
             bekle(2200)
             kareler.add(pencereKes(ekranAl()))

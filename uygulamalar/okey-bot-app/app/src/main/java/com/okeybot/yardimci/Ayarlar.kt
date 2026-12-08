@@ -12,7 +12,7 @@ object Ayarlar {
         return BotAyar(
             tur = sp.getInt("tur", 3).coerceIn(1, 200),
             hiz = sp.getFloat("hiz", 1f).toDouble().coerceIn(0.5, 4.0),
-            renkliSeriAvi = sp.getBoolean("avi", true),
+            renkliSeriAvi = sp.getBoolean("avi2", true),
             aviMinDeste = sp.getInt("avi_min", 5).coerceIn(0, 24),
             bitirBas = sp.getBoolean("bitir", true),
             agirlik = ag,
@@ -42,7 +42,7 @@ object Ayarlar {
 
     fun kaydet(ctx: Context, tur: Int, hiz: Float, avi: Boolean, aviMin: Int, bitir: Boolean, ag: Map<String, Float>, hedef: Int) {
         val e = ctx.getSharedPreferences(DOSYA, Context.MODE_PRIVATE).edit()
-        e.putInt("tur", tur).putFloat("hiz", hiz).putBoolean("avi", avi).putInt("avi_min", aviMin).putBoolean("bitir", bitir).putInt("hedef", hedef)
+        e.putInt("tur", tur).putFloat("hiz", hiz).putBoolean("avi2", avi).putInt("avi_min", aviMin).putBoolean("bitir", bitir).putInt("hedef", hedef)
         for ((k, v) in ag) e.putFloat("ag_$k", v)
         e.apply()
     }
