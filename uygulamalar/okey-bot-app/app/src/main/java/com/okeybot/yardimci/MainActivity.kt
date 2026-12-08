@@ -157,9 +157,8 @@ class MainActivity : Activity() {
         aviKutusu = CheckBox(this).apply {
             text = "Aynı renk seri avı: seri yoksa gereksiz kartı at (Kart At), yeni kart çek"
             setTextColor(Color.WHITE)
-            isChecked = ayar.renkliSeriAvi
+            isChecked = true
         }
-        kolon.addView(aviKutusu)
         aviMinAlani = sayiAlani(ayar.aviMinDeste.toString(), false)
         kolon.addView(satir("Destede bu kadar kart kalınca avı bırak, eldeki en iyiyi koy", aviMinAlani))
 

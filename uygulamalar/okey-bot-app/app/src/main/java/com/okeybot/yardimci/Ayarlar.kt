@@ -12,7 +12,7 @@ object Ayarlar {
         return BotAyar(
             tur = sp.getInt("tur", 3).coerceIn(1, 200),
             hiz = sp.getFloat("hiz", 1f).toDouble().coerceIn(0.5, 4.0),
-            renkliSeriAvi = sp.getBoolean("avi2", true),
+            renkliSeriAvi = true, // seri avı hep açık (kutu kapalı kalıp boş üçlü koyuyordu)
             aviMinDeste = sp.getInt("avi_min", 5).coerceIn(0, 24),
             bitirBas = sp.getBoolean("bitir", true),
             agirlik = ag,
