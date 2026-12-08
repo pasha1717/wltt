@@ -1,0 +1,86 @@
+package com.okeybot.yardimci
+
+import java.io.File
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/** Gerçek ekran görüntülerinden kurulan sahte bir telefonla tam oyun akışını dener. */
+class AkisTest {
+    private val sablon = Vision.sablonlariOku(File("src/main/assets/sablon.txt").readText())
+
+    private fun yukle(ad: String): Frame {
+        val dosya = File("src/test/resources/$ad.jpg")
+        val im = Class.forName("javax.imageio.ImageIO").getMethod("read", File::class.java).invoke(null, dosya)
+        val bi = Class.forName("java.awt.image.BufferedImage")
+        val w = bi.getMethod("getWidth").invoke(im) as Int
+        val h = bi.getMethod("getHeight").invoke(im) as Int
+        val px = IntArray(w * h)
+        val i = Int::class.javaPrimitiveType
+        bi.getMethod("getRGB", i, i, i, i, IntArray::class.java, i, i).invoke(im, 0, 0, w, h, px, 0, w)
+        return Frame(w, h, px)
+    }
+
+    private val resimler = listOf("bos", "tam1", "iki", "tam2", "bitir").associateWith { yukle(it) }
+
+    /** S0 boş el, S1 dolu el, S2 üç kart ortada, S3 yeni el, S4 iki kart kaldı, DLG Bitir penceresi. */
+    private class Sahte(val r: Map<String, Frame>) : Cihaz {
+        var d = "S0"
+        var say = 0
+        var tur = 0
+        val dokunuslar = ArrayList<String>()
+        val durumlar = ArrayList<String>()
+
+        override fun ekran(): Frame = r.getValue(
+            mapOf("S0" to "bos", "S1" to "tam1", "S2" to "iki", "S3" to "tam2", "S4" to "iki", "DLG" to "bitir")[d]!!,
+        )
+
+        override fun dokun(refX: Double, refY: Double) {
+            val deste = Math.abs(refX - 800) < 30 && Math.abs(refY - 598) < 30
+            val el = Math.abs(refY - 300) < 20
+            val bitir = Math.abs(refX - 988) < 30 && Math.abs(refY - 796) < 20
+            val evet = Math.abs(refX - 919) < 30 && Math.abs(refY - 531) < 20
+            dokunuslar.add("$d:${refX.toInt()},${refY.toInt()}")
+            when {
+                d == "S0" && deste -> d = "S1"
+                d == "S1" && el -> if (++say == 3) { d = "S2"; say = 0 }
+                d == "S2" && deste -> d = "S3"
+                d == "S3" && el -> if (++say == 3) { d = "S4"; say = 0 }
+                d == "S4" && bitir -> d = "DLG"
+                d == "DLG" && evet -> { d = "S0"; tur++ }
+            }
+        }
+
+        override fun bekle(ms: Long) {}
+        override fun durum(metin: String) { durumlar.add(metin) }
+        override fun kaydet(kare: Frame, ad: String) {}
+    }
+
+    @Test
+    fun ikiTurTamAkis() {
+        val tel = Sahte(resimler)
+        val bot = Bot(tel, BotAyar(tur = 2), sablon)
+        val hamle = bot.oyna()
+        assertEquals(4, hamle)
+        assertEquals(2, tel.tur)
+        assertEquals("S0", tel.d)
+        assertEquals(6, bot.kareler.size) // 4 hamle + her tur sonunda bir görüntü
+        // İlk hamlede 4m+5m+8m: el yuvaları 3, 4, 5 (4-5-8 rakam sırasıyla)
+        val ilkUc = tel.dokunuslar.filter { it.startsWith("S1:") }.take(3)
+        assertEquals(listOf("S1:985,300", "S1:1086,300", "S1:1187,300"), ilkUc)
+        assertTrue(tel.durumlar.any { it.contains("Tur 2 bitirildi") })
+    }
+
+    @Test
+    fun beklenmedikPenceredeDokunmaz() {
+        val tel = Sahte(resimler)
+        tel.d = "DLG"
+        try {
+            Bot(tel, BotAyar(tur = 1), sablon).oyna()
+            throw AssertionError("Durdur bekleniyordu")
+        } catch (e: Durdur) {
+            assertTrue(e.message!!.contains("Evet/Hayır"))
+        }
+        assertTrue(tel.dokunuslar.isEmpty())
+    }
+}

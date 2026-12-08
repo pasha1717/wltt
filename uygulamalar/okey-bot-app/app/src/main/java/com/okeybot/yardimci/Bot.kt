@@ -1,0 +1,181 @@
+package com.okeybot.yardimci
+
+class Durdur(mesaj: String) : Exception(mesaj)
+
+/** Bot'un telefonla konuştuğu yer: ekran al, dokun, bekle. */
+interface Cihaz {
+    fun ekran(): Frame
+    fun dokun(refX: Double, refY: Double)
+
+    /** Beklerken durdurma istenirse Durdur fırlatır. */
+    fun bekle(ms: Long)
+    fun durum(metin: String)
+    fun kaydet(kare: Frame, ad: String)
+}
+
+class BotAyar(
+    val tur: Int = 3,
+    val hiz: Double = 1.0,
+    val degistir: Boolean = false,
+    val bitirBas: Boolean = true,
+    val agirlik: Map<String, Double> = Strateji.VARSAYILAN,
+    val enFazlaHamle: Int = 40,
+    val desteBoyutu: Int = 24,
+)
+
+object Konum {
+    val ELX = doubleArrayOf(783.0, 884.0, 985.0, 1086.0, 1187.0)
+    const val ELY = 300.0
+    val DESTE = Pair(800.0, 598.0)
+    val BITIR = Pair(988.0, 796.0)
+    val KART_AT = Pair(1160.0, 712.0)
+    val EVET = Pair(919.0, 531.0)
+    val PENCERE = intArrayOf(700, 215, 1280, 690)
+}
+
+class Bot(private val c: Cihaz, private val ayar: BotAyar, private val sablon: List<Sablon>) {
+    /** Her hamleden sonra alınan oyun penceresi görüntüleri (özet için). */
+    val kareler = ArrayList<Frame>()
+
+    private fun bekle(ms: Long) = c.bekle((ms * ayar.hiz).toLong())
+
+    private fun dokun(p: Pair<Double, Double>) = c.dokun(p.first, p.second)
+
+    private fun elOku(f: Frame): List<Yuva> = Konum.ELX.map { Vision.kartOku(f, it, Konum.ELY, sablon) }
+
+    private fun yaz(el: List<Yuva>): String = el.joinToString(" ") {
+        when {
+            it is Yuva.Bos -> "-"
+            it is Yuva.Dolu && it.sayi != null -> "${it.sayi}${it.renk[0]}"
+            else -> "?"
+        }
+    }
+
+    private fun belirsizMi(y: Yuva) = y is Yuva.Belirsiz || (y is Yuva.Dolu && y.sayi == null)
+
+    /** Animasyon bitip iki okuma aynı olana kadar bekler. */
+    private fun kararliEl(): Pair<Frame, List<Yuva>> {
+        var onceki: String? = null
+        var f = c.ekran()
+        var el = elOku(f)
+        for (i in 0 until 6) {
+            f = c.ekran()
+            el = elOku(f)
+            val imza = yaz(el)
+            if (imza == onceki) break
+            onceki = imza
+            c.bekle(350)
+        }
+        return Pair(f, el)
+    }
+
+    private fun yuvayaDokun(yuva: Int) {
+        c.dokun(Konum.ELX[yuva], Konum.ELY)
+        bekle(500)
+    }
+
+    private fun diyalogBekle(tur: String): Boolean {
+        repeat(6) {
+            bekle(500)
+            if (Vision.diyalogTuru(c.ekran()) == tur) return true
+        }
+        return false
+    }
+
+    private fun kartDegistir(yuva: Int) {
+        dokun(Konum.KART_AT)
+        bekle(500)
+        yuvayaDokun(yuva)
+        if (!diyalogBekle("at")) throw Durdur("Kart At sonrası 'kartı at' penceresi çıkmadı. Sıra farklı olabilir.")
+        dokun(Konum.EVET)
+        bekle(800)
+    }
+
+    private fun turBitir() {
+        dokun(Konum.BITIR)
+        if (!diyalogBekle("bitir")) throw Durdur("Bitir sonrası 'turu bitir' penceresi çıkmadı.")
+        dokun(Konum.EVET)
+        bekle(2000)
+    }
+
+    private fun turOyna(): Int {
+        var desteBitti = false
+        var cekBasarisiz = 0
+        var belirsiz = 0
+        var hamle = 0
+        var desteKalan = ayar.desteBoyutu
+        while (hamle < ayar.enFazlaHamle) {
+            val (img, el) = kararliEl()
+            c.durum("El: ${yaz(el)}")
+            if (Vision.diyalogTuru(img) != null) throw Durdur("Beklemediğim bir Evet/Hayır penceresi açık, dokunmadım.")
+            if (el.any { belirsizMi(it) }) {
+                belirsiz++
+                if (belirsiz >= 2) {
+                    c.kaydet(img, "bilinmeyen")
+                    val hepsi = el.all { it is Yuva.Belirsiz }
+                    throw Durdur(
+                        if (hepsi) "Kartlar okunamadı. Okey penceresi açık mı?"
+                        else "Tanımadığım bir kart var (${yaz(el)}). Ekran görüntüsünü Galeri > OkeyYardimci'a kaydettim."
+                    )
+                }
+                c.bekle(800)
+                continue
+            }
+            belirsiz = 0
+            val kartlar = HashMap<Int, Kart>()
+            el.forEachIndexed { i, y -> if (y is Yuva.Dolu) kartlar[i] = Kart(y.sayi!!, y.renk) }
+            if (kartlar.isEmpty() && desteBitti) return hamle
+            if (kartlar.size < el.size && !desteBitti) {
+                val once = yaz(el)
+                dokun(Konum.DESTE)
+                bekle(800)
+                val (_, el2) = kararliEl()
+                if (yaz(el2) == once) {
+                    cekBasarisiz++
+                    if (cekBasarisiz >= 2) {
+                        desteBitti = true
+                        c.durum("Deste bitmiş görünüyor")
+                    }
+                } else {
+                    cekBasarisiz = 0
+                    desteKalan--
+                }
+                continue
+            }
+            if (kartlar.size < 3) {
+                c.durum("Elde 3'ten az kart var ve deste boş: tur bitti.")
+                kareler.add(Vision.kes(c.ekran(), Konum.PENCERE[0], Konum.PENCERE[1], Konum.PENCERE[2], Konum.PENCERE[3]))
+                return hamle
+            }
+            val secim = Strateji.enIyiUclu(kartlar, ayar.agirlik)
+            if (ayar.degistir && kartlar.size == 5 && desteKalan >= 6 && secim.tip in listOf("yok", "cift")) {
+                val yuva = Strateji.degistirilecek(kartlar)
+                c.durum("${kartlar[yuva]!!.sayi}${kartlar[yuva]!!.renk[0]} kartı değiştiriliyor")
+                kartDegistir(yuva)
+                continue
+            }
+            val ad = secim.yuvalar.joinToString(" + ") { "${kartlar[it]!!.sayi}${kartlar[it]!!.renk[0]}" }
+            c.durum("Seçilen: $ad (${secim.tip})")
+            for (i in secim.yuvalar) yuvayaDokun(i)
+            bekle(2200)
+            kareler.add(Vision.kes(c.ekran(), Konum.PENCERE[0], Konum.PENCERE[1], Konum.PENCERE[2], Konum.PENCERE[3]))
+            hamle++
+        }
+        return hamle
+    }
+
+    /** Ayarlardaki tur sayısı kadar oynar. Yapılan toplam hamleyi döndürür. */
+    fun oyna(): Int {
+        var toplam = 0
+        for (tur in 1..ayar.tur) {
+            c.durum("Tur $tur/${ayar.tur}")
+            val hamle = turOyna()
+            toplam += hamle
+            c.durum("Tur $tur: $hamle hamle")
+            if (!ayar.bitirBas) break
+            turBitir()
+            c.durum("Tur $tur bitirildi, kazanç alındı")
+        }
+        return toplam
+    }
+}

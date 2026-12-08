@@ -1,0 +1,40 @@
+# Okey Yardımcısı (Android uygulaması)
+
+Astra2 "Okey Kart Oyunu" etkinliğini telefondan oynar. Bilgisayar, Termux ya da adb gerekmez.
+
+- **Okuma:** Ekran kaydı izniyle ekran görüntüsü alır, eldeki 5 kartın rengini ve rakamını okur.
+- **Dokunma:** Erişilebilirlik hizmetiyle ekrana dokunur (üç kartı sırayla, yeşil desteyi, Bitir ve Evet).
+- **Akış:** Desteden çeker, en değerli üçlüyü ortaya koyar, deste bitince Bitir'e basıp Evet'ler ve yeni tura geçer.
+
+`okey-yardimcisi.apk` hazır dosyadır (debug imzalı). Yüklerken "bilinmeyen kaynak" iznini ver.
+
+## Kurulum
+
+1. APK'yı yükle ve aç.
+2. **Erişilebilirlik ayarlarını aç** düğmesiyle Okey Yardımcısı'nı aç. Düğme gri ve "Kısıtlanmış ayar" yazıyorsa: Ayarlar > Uygulamalar > Okey Yardımcısı > sağ üstteki ⋮ > Kısıtlanmış ayarlara izin ver, sonra tekrar dene.
+3. **Üstte gösterme iznini ver.**
+4. **Ekran kaydını başlat**'a bas. Paylaşım sorulunca **Tüm ekran**'ı seç (tek uygulama seçersen oyun görünmez).
+5. Oyunu aç, Okey penceresini aç. Sol üstteki **▶ Başlat** düğmesine bas. **■ Durdur** ile durdurursun, **Kapat** ile servisi kapatırsın.
+
+## Ayarlar
+
+- Kaç tur oynansın, bekleme çarpanı (oyun yetişemiyorsa 1,5 yap), tur bitince Bitir'e bas.
+- Kombinasyon değerleri: bot en yüksek değerli üçlüyü seçer. Bu değerler tahmindir (karışık renkli 3-4-5 = 30 puan, aynı renk daha yüksek biliniyor). Çalıştıktan sonra Galeri > OkeyYardimci klasöründe `okey_ozet_*.png` oluşur, her hamleden sonraki oyun penceresi görünür. Gerçek puanlara göre düzelt.
+- Kötü ellerde kart değiştir (deneysel): Kart At, kart, Evet sırasını varsayar. Beklenen pencere çıkmazsa bot durur.
+
+## Bot ne zaman durur
+
+Tanımadığı kart, beklenmedik Evet/Hayır penceresi, dokunma ya da ekran alınamaması. Durum yazısı düğmenin üstündedir. Tanımadığı kart olunca ekran görüntüsünü Galeri > OkeyYardimci'a kaydeder.
+
+## Derleme
+
+```bash
+export JAVA_HOME=/usr/lib/jvm/java-17-openjdk-amd64 ANDROID_HOME=$HOME/android-sdk
+./gradlew testDebugUnitTest assembleDebug   # APK: app/build/outputs/apk/debug/app-debug.apk
+```
+
+`local.properties` içinde `sdk.dir` olmalı. Testler gerçek ekran görüntüleriyle kart okumayı, pencere tanımayı ve sahte bir telefonla iki turluk tam akışı dener.
+
+## Dikkat
+
+Oyunun kullanım koşulları otomatik oynamayı yasaklıyor olabilir. Kullanmak senin sorumluluğunda.

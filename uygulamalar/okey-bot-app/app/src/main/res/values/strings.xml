@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Okey Yardımcısı</string>
+    <string name="erisilebilirlik_aciklama">Yalnızca okey kart oyununda, bot çalışırken ekrana dokunmak için kullanılır. Ekrandaki yazıları okumaz.</string>
+</resources>

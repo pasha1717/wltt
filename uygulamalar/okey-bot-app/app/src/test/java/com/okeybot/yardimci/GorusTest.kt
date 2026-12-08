@@ -1,0 +1,86 @@
+package com.okeybot.yardimci
+
+import java.io.File
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assume.assumeTrue
+import org.junit.Test
+
+class GorusTest {
+    private val sablon = Vision.sablonlariOku(File("src/main/assets/sablon.txt").readText())
+
+    /** Android derleme sınıf yolunda javax.imageio yok; testin çalıştığı JDK'dan yansımayla okunur. */
+    private fun yukle(dosya: File): Frame {
+        val im = Class.forName("javax.imageio.ImageIO").getMethod("read", File::class.java).invoke(null, dosya)
+        val bi = Class.forName("java.awt.image.BufferedImage")
+        val w = bi.getMethod("getWidth").invoke(im) as Int
+        val h = bi.getMethod("getHeight").invoke(im) as Int
+        val px = IntArray(w * h)
+        val i = Int::class.javaPrimitiveType
+        bi.getMethod("getRGB", i, i, i, i, IntArray::class.java, i, i).invoke(im, 0, 0, w, h, px, 0, w)
+        return Frame(w, h, px)
+    }
+
+    private fun resim(ad: String) = yukle(File("src/test/resources/$ad.jpg"))
+
+    private fun el(f: Frame): String = Konum.ELX.joinToString(" ") {
+        when (val y = Vision.kartOku(f, it, Konum.ELY, sablon)) {
+            is Yuva.Bos -> "-"
+            is Yuva.Belirsiz -> "?"
+            is Yuva.Dolu -> if (y.sayi == null) "?" else "${y.sayi}${y.renk[0]}"
+        }
+    }
+
+    @Test
+    fun sablonlarYuklenir() {
+        assertEquals(setOf(2, 3, 4, 5, 6, 7, 8), sablon.map { it.rakam }.toSet())
+    }
+
+    @Test
+    fun elleriDogruOkur() {
+        assertEquals("6k 3k 4m 5m 8m", el(resim("tam1")))
+        assertEquals("6k 7m 2s 3m 8m", el(resim("tam2")))
+        assertEquals("7k 3s 2m 5k 5m", el(resim("at")))
+        assertEquals("6k - - - 8m", el(resim("iki")))
+        assertEquals("- - - - -", el(resim("bos")))
+        assertEquals("- 3s 6m - -", el(resim("bitir")))
+    }
+
+    @Test
+    fun pencereleriTanir() {
+        assertEquals("bitir", Vision.diyalogTuru(resim("bitir")))
+        assertEquals("at", Vision.diyalogTuru(resim("at")))
+        assertNull(Vision.diyalogTuru(resim("tam1")))
+        assertNull(Vision.diyalogTuru(resim("iki")))
+        assertNull(Vision.diyalogTuru(resim("bos")))
+    }
+
+    @Test
+    fun tamCozunurlukteDeOkur() {
+        val klasor = File("/root/.claude/uploads/28373a56-d3f1-59c7-a84c-c32cfe70e6b6")
+        assumeTrue(klasor.isDirectory)
+        assertEquals("6k 3k 4m 5m 8m", el(yukle(File(klasor, "7cdf3dcb-image.jpg"))))
+        assertEquals("6k 7m 2s 3m 8m", el(yukle(File(klasor, "7130eb16-image.jpg"))))
+        assertEquals("bitir", Vision.diyalogTuru(yukle(File(klasor, "f6df6195-image.jpg"))))
+    }
+
+    @Test
+    fun stratejiTipleri() {
+        assertEquals("seri", Strateji.tip(listOf(Kart(3, "kirmizi"), Kart(4, "mavi"), Kart(5, "mavi"))))
+        assertEquals("renk", Strateji.tip(listOf(Kart(4, "mavi"), Kart(5, "mavi"), Kart(8, "mavi"))))
+        assertEquals("renkli_seri", Strateji.tip(listOf(Kart(6, "mavi"), Kart(7, "mavi"), Kart(8, "mavi"))))
+        assertEquals("ayni_sayi_uclu", Strateji.tip(listOf(Kart(5, "mavi"), Kart(5, "sari"), Kart(5, "kirmizi"))))
+        assertEquals("cift", Strateji.tip(listOf(Kart(5, "mavi"), Kart(5, "sari"), Kart(2, "kirmizi"))))
+        assertEquals("yok", Strateji.tip(listOf(Kart(1, "mavi"), Kart(5, "sari"), Kart(8, "kirmizi"))))
+    }
+
+    @Test
+    fun enIyiUcluRakamSirasiyla() {
+        val kartlar = mapOf(0 to Kart(6, "kirmizi"), 1 to Kart(7, "mavi"), 2 to Kart(2, "sari"), 3 to Kart(3, "mavi"), 4 to Kart(8, "mavi"))
+        val s = Strateji.enIyiUclu(kartlar, Strateji.VARSAYILAN)
+        assertEquals(3, s.yuvalar.toSet().size)
+        val sayilar = s.yuvalar.map { kartlar.getValue(it).sayi }
+        assertEquals(sayilar.sorted(), sayilar)
+        assertEquals("renk", s.tip)
+    }
+}

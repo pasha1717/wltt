@@ -1,0 +1,197 @@
+package com.okeybot.yardimci
+
+import android.app.Activity
+import android.content.Intent
+import android.graphics.Color
+import android.media.projection.MediaProjectionManager
+import android.net.Uri
+import android.os.Bundle
+import android.provider.Settings
+import android.text.InputType
+import android.view.Gravity
+import android.view.View
+import android.widget.Button
+import android.widget.CheckBox
+import android.widget.EditText
+import android.widget.LinearLayout
+import android.widget.ScrollView
+import android.widget.TextView
+import android.widget.Toast
+
+class MainActivity : Activity() {
+    private val izinKodu = 1001
+    private lateinit var izinYazisi: TextView
+    private lateinit var turAlani: EditText
+    private lateinit var hizAlani: EditText
+    private lateinit var degistirKutusu: CheckBox
+    private lateinit var bitirKutusu: CheckBox
+    private val agAlanlari = LinkedHashMap<String, EditText>()
+
+    private val etiketler = linkedMapOf(
+        "renkli_seri" to "Aynı renk ardışık üçlü",
+        "renk" to "Aynı renk üçlü",
+        "ayni_sayi_uclu" to "Aynı sayı üçlü",
+        "seri" to "Ardışık üçlü (karışık renk)",
+        "cift" to "Çift",
+        "yok" to "Hiçbiri",
+    )
+
+    private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
+
+    private fun yazi(metin: String, boyut: Float, renk: Int, kalin: Boolean = false) = TextView(this).apply {
+        text = metin
+        textSize = boyut
+        setTextColor(renk)
+        if (kalin) setTypeface(typeface, android.graphics.Typeface.BOLD)
+        setPadding(0, dp(4), 0, dp(4))
+    }
+
+    private fun dugme(metin: String, tikla: () -> Unit) = Button(this).apply {
+        text = metin
+        isAllCaps = false
+        setOnClickListener { tikla() }
+    }
+
+    private fun sayiAlani(deger: String, ondalik: Boolean) = EditText(this).apply {
+        setText(deger)
+        setTextColor(Color.WHITE)
+        inputType = InputType.TYPE_CLASS_NUMBER or if (ondalik) InputType.TYPE_NUMBER_FLAG_DECIMAL else 0
+        minWidth = dp(70)
+        gravity = Gravity.END
+    }
+
+    private fun satir(etiket: String, alan: View): LinearLayout = LinearLayout(this).apply {
+        orientation = LinearLayout.HORIZONTAL
+        gravity = Gravity.CENTER_VERTICAL
+        addView(TextView(context).apply {
+            text = etiket
+            setTextColor(Color.rgb(200, 210, 200))
+            textSize = 14f
+        }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+        addView(alan)
+    }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        val ayar = Ayarlar.yukle(this)
+        val soluk = Color.rgb(150, 165, 150)
+        val kok = ScrollView(this).apply { setBackgroundColor(Color.rgb(14, 21, 17)) }
+        val kolon = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(18), dp(28), dp(18), dp(28))
+        }
+        kok.addView(kolon)
+
+        kolon.addView(yazi("Okey Yardımcısı", 24f, Color.rgb(233, 185, 73), true))
+        kolon.addView(yazi("Astra2 Okey Kart Oyunu'nu senin yerine oynar: ekranı okur, en iyi üç kartı seçer, dokunur, tur bitince Bitir'e basar.", 14f, soluk))
+
+        izinYazisi = yazi("", 14f, Color.WHITE)
+        kolon.addView(izinYazisi)
+
+        kolon.addView(yazi("1. Erişilebilirlik", 16f, Color.WHITE, true))
+        kolon.addView(yazi("Listeden Okey Yardımcısı'nı aç. Düğme gri ve 'Kısıtlanmış ayar' yazıyorsa: Ayarlar > Uygulamalar > Okey Yardımcısı > sağ üstteki ⋮ > Kısıtlanmış ayarlara izin ver. Sonra tekrar dene.", 13f, soluk))
+        kolon.addView(dugme("Erişilebilirlik ayarlarını aç") { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) })
+
+        kolon.addView(yazi("2. Üstte gösterme", 16f, Color.WHITE, true))
+        kolon.addView(yazi("Oyunun üzerinde Başlat/Durdur düğmesi göstermek için.", 13f, soluk))
+        kolon.addView(dugme("Üstte gösterme iznini ver") {
+            startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName")))
+        })
+
+        kolon.addView(yazi("Ayarlar", 16f, Color.WHITE, true))
+        turAlani = sayiAlani(ayar.tur.toString(), false)
+        kolon.addView(satir("Kaç tur oynansın", turAlani))
+        hizAlani = sayiAlani(trim(ayar.hiz), true)
+        kolon.addView(satir("Bekleme çarpanı (oyun yetişemiyorsa 1,5 yap)", hizAlani))
+        bitirKutusu = CheckBox(this).apply {
+            text = "Tur bitince Bitir'e bas (kazancı al)"
+            setTextColor(Color.WHITE)
+            isChecked = ayar.bitirBas
+        }
+        kolon.addView(bitirKutusu)
+        degistirKutusu = CheckBox(this).apply {
+            text = "Kötü ellerde kart değiştir (deneysel)"
+            setTextColor(Color.WHITE)
+            isChecked = ayar.degistir
+        }
+        kolon.addView(degistirKutusu)
+
+        kolon.addView(yazi("Kombinasyon değerleri", 16f, Color.WHITE, true))
+        kolon.addView(yazi("Bot en yüksek değerli üçlüyü seçer. Bunlar tahmindir. Galeri > OkeyYardimci klasöründeki özetten gerçek puanlara bakıp düzelt.", 13f, soluk))
+        for ((k, ad) in etiketler) {
+            val a = sayiAlani(trim(ayar.agirlik.getValue(k)), true)
+            agAlanlari[k] = a
+            kolon.addView(satir(ad, a))
+        }
+
+        kolon.addView(yazi("3. Başlat", 16f, Color.WHITE, true))
+        kolon.addView(yazi("Ekran paylaşımı sorulunca 'Tüm ekran'ı seç. Sonra oyunu aç, Okey penceresini aç ve ekrandaki ▶ Başlat düğmesine bas.", 13f, soluk))
+        kolon.addView(dugme("Ekran kaydını başlat") { baslat() })
+
+        kolon.addView(yazi("Oyunun kullanım koşulları otomatik oynamayı yasaklıyor olabilir. Kullanmak senin sorumluluğunda.", 12f, soluk))
+        setContentView(kok)
+    }
+
+    override fun onResume() {
+        super.onResume()
+        izinleriGoster()
+    }
+
+    private fun erisilebilirlikAcik(): Boolean {
+        val s = Settings.Secure.getString(contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES) ?: return false
+        return s.contains(packageName)
+    }
+
+    private fun izinleriGoster() {
+        val e = erisilebilirlik()
+        val u = Settings.canDrawOverlays(this)
+        izinYazisi.text = "Erişilebilirlik: ${if (e) "açık ✓" else "kapalı"}\nÜstte gösterme: ${if (u) "izinli ✓" else "izinsiz"}"
+        izinYazisi.setTextColor(if (e && u) Color.rgb(111, 207, 134) else Color.rgb(240, 113, 95))
+    }
+
+    private fun erisilebilirlik() = erisilebilirlikAcik()
+
+    private fun trim(d: Double): String = if (d == d.toLong().toDouble()) d.toLong().toString() else d.toString()
+
+    private fun sayi(a: EditText, varsayilan: Float): Float = a.text.toString().replace(',', '.').toFloatOrNull() ?: varsayilan
+
+    private fun baslat() {
+        if (!erisilebilirlikAcik()) {
+            Toast.makeText(this, "Önce erişilebilirliği aç.", Toast.LENGTH_LONG).show()
+            return
+        }
+        if (!Settings.canDrawOverlays(this)) {
+            Toast.makeText(this, "Önce üstte gösterme iznini ver.", Toast.LENGTH_LONG).show()
+            return
+        }
+        val ag = LinkedHashMap<String, Float>()
+        for ((k, a) in agAlanlari) ag[k] = sayi(a, Strateji.VARSAYILAN.getValue(k).toFloat())
+        Ayarlar.kaydet(
+            this,
+            tur = sayi(turAlani, 3f).toInt().coerceIn(1, 200),
+            hiz = sayi(hizAlani, 1f).coerceIn(0.5f, 4f),
+            degistir = degistirKutusu.isChecked,
+            bitir = bitirKutusu.isChecked,
+            ag = ag,
+        )
+        val mpm = getSystemService(MediaProjectionManager::class.java)
+        @Suppress("DEPRECATION")
+        startActivityForResult(mpm.createScreenCaptureIntent(), izinKodu)
+    }
+
+    @Deprecated("Deprecated in Java")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == izinKodu && resultCode == RESULT_OK && data != null) {
+            startForegroundService(
+                Intent(this, BotService::class.java)
+                    .putExtra(BotService.EK_KOD, resultCode)
+                    .putExtra(BotService.EK_VERI, data),
+            )
+            Toast.makeText(this, "Hazır. Oyunu aç ve ▶ Başlat'a bas.", Toast.LENGTH_LONG).show()
+            moveTaskToBack(true)
+        } else if (requestCode == izinKodu) {
+            Toast.makeText(this, "Ekran kaydı izni verilmedi.", Toast.LENGTH_LONG).show()
+        }
+    }
+}
