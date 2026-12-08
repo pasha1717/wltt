@@ -16,6 +16,10 @@ Astra2 "Okey Kart Oyunu" etkinliğini telefondan oynar. Bilgisayar, Termux ya da
 4. **Ekran kaydını başlat**'a bas. Paylaşım sorulunca **Tüm ekran**'ı seç (tek uygulama seçersen oyun görünmez).
 5. Oyunu aç, Okey penceresini aç. Sol üstteki **▶ Başlat** düğmesine bas. **■ Durdur** ile durdurursun, **Kapat** ile servisi kapatırsın.
 
+## Pencere konumu
+
+Oyun arayüzü telefonun çentik tarafına göre yatay kayabiliyor (telefonu ters yatay çevirince pencere ~26 birim kayar). Bot her ekran görüntüsünde pencerenin başlık çubuğunu bulup konumu ayarlar. Başlık çubuğu bulunamazsa "Okey penceresi bulunamadı" der ve durur.
+
 ## Ayarlar
 
 - **Hedef puan (varsayılan 50):** Puan bu değere ulaşınca bot turu bitirir (Bitir, Evet) ve yeni tura geçer. 0 yazarsan deste bitene kadar oynar. Puan her hamleden sonra ekrandan okunur; okunamazsa durum yazısında "Puan okunamadı" görünür ve oyun deste bitene kadar sürer.

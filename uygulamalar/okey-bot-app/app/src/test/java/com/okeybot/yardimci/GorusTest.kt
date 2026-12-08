@@ -88,6 +88,50 @@ class GorusTest {
         assertEquals((0..9).toSet(), puanSablon.map { it.rakam }.toSet())
     }
 
+    private fun elKayikli(f: Frame): String {
+        val dx = Vision.pencereKaymasi(f) ?: 0.0
+        return Konum.ELX.joinToString(" ") {
+            when (val y = Vision.kartOku(f, it + dx, Konum.ELY, sablon)) {
+                is Yuva.Bos -> "-"
+                is Yuva.Belirsiz -> "?"
+                is Yuva.Dolu -> if (y.sayi == null) "?" else "${y.sayi}${y.renk[0]}"
+            }
+        }
+    }
+
+    @Test
+    fun pencereKaymasiBulunur() {
+        for (ad in listOf("bos", "tam1", "iki", "tam2", "bitir", "at", "bir")) {
+            val d = Vision.pencereKaymasi(resim(ad))
+            assertTrue("$ad: $d", d != null && Math.abs(d) < 3.0)
+        }
+        for (ad in listOf("kayik1", "kayik2")) {
+            val d = Vision.pencereKaymasi(resim(ad))
+            assertTrue("$ad: $d", d != null && d > 23.0 && d < 29.0)
+        }
+    }
+
+    @Test
+    fun kayikPenceredeKartlariOkur() {
+        assertEquals("7s 3m 6k 4m 4k", elKayikli(resim("kayik1")))
+        assertEquals("7s 3m 6k 4m 4s", elKayikli(resim("kayik2")))
+        // eski düzende kayma 0 sayılır, okuma değişmez
+        assertEquals("6k 3k 4m 5m 8m", elKayikli(resim("tam1")))
+    }
+
+    @Test
+    fun kayikPenceredePuanVeDiyalogOkunur() {
+        val klasor = File("/root/.claude/uploads/28373a56-d3f1-59c7-a84c-c32cfe70e6b6")
+        assumeTrue(klasor.isDirectory)
+        for (ad in listOf("8cb5cda3-image.png", "16a8b9c9-image.png")) {
+            val f = yukle(File(klasor, ad))
+            val dx = Vision.pencereKaymasi(f)!!
+            assertTrue(dx > 23.0 && dx < 29.0)
+            assertEquals(0, Vision.puanOku(f, puanSablon, dx))
+            assertNull(Vision.diyalogTuru(f, dx))
+        }
+    }
+
     @Test
     fun pencereleriTanir() {
         assertEquals("bitir", Vision.diyalogTuru(resim("bitir")))

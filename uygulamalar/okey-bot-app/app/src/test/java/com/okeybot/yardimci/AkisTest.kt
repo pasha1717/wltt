@@ -22,7 +22,7 @@ class AkisTest {
         return Frame(w, h, px)
     }
 
-    private val resimler = listOf("bos", "tam1", "iki", "tam2", "bitir", "bir").associateWith { yukle(it) }
+    private val resimler = listOf("bos", "tam1", "iki", "tam2", "bitir", "bir", "kayik1").associateWith { yukle(it) }
 
     /** S0 boş el, S1 dolu el, S2 üç kart ortada, S3 yeni el, S4 iki kart kaldı, DLG Bitir penceresi. */
     private class Sahte(val r: Map<String, Frame>, val ilkHamleSonrasi: String = "S2") : Cihaz {
@@ -68,7 +68,9 @@ class AkisTest {
         assertEquals(6, bot.kareler.size) // 4 hamle + her tur sonunda bir görüntü
         // İlk hamlede 4m+5m+8m: el yuvaları 3, 4, 5 (4-5-8 rakam sırasıyla)
         val ilkUc = tel.dokunuslar.filter { it.startsWith("S1:") }.take(3)
-        assertEquals(listOf("S1:985,300", "S1:1086,300", "S1:1187,300"), ilkUc)
+        val ilkX = ilkUc.map { it.substringAfter(":").substringBefore(",").toInt() }
+        assertEquals(3, ilkX.size)
+        for ((i, x) in ilkX.withIndex()) assertTrue("x=$x", Math.abs(x - listOf(985, 1086, 1187)[i]) <= 2)
         assertTrue(tel.durumlar.any { it.contains("Tur 2 bitirildi") })
     }
 
@@ -99,6 +101,21 @@ class AkisTest {
         val bot = Bot(tel, BotAyar(tur = 1, hedefPuan = 50), sablon, puanSablon)
         assertEquals(2, bot.oyna())
         assertTrue(tel.durumlar.any { it.contains("Puan: 30") })
+    }
+
+    @Test
+    fun kayikPenceredeDokunuslarKayar() {
+        // Oyun arayüzü ~26 birim sağa kaymış: ilk hamlenin dokunuşları da o kadar kaymalı.
+        val kayikResimler = resimler + ("tam1" to resimler.getValue("kayik1"))
+        val tel = Sahte(kayikResimler)
+        Bot(tel, BotAyar(tur = 1, hedefPuan = 0), sablon, puanSablon).oyna()
+        val xler = tel.dokunuslar.filter { it.startsWith("S1:") }.take(3).map { it.substringAfter(":").substringBefore(",").toInt() }
+        val asil = listOf(783, 884, 985, 1086, 1187)
+        assertEquals(3, xler.size)
+        for (x in xler) {
+            val yakin = asil.minByOrNull { Math.abs(it + 26 - x) }!!
+            assertTrue("x=$x", Math.abs(yakin + 26 - x) <= 3)
+        }
     }
 
     @Test

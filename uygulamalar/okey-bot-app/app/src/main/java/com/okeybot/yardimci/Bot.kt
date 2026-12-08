@@ -1,5 +1,7 @@
 package com.okeybot.yardimci
 
+import kotlin.math.roundToInt
+
 class Durdur(mesaj: String) : Exception(mesaj)
 
 /** Bot'un telefonla konuştuğu yer: ekran al, dokun, bekle. */
@@ -44,11 +46,33 @@ class Bot(
     /** Her hamleden sonra alınan oyun penceresi görüntüleri (özet için). */
     val kareler = ArrayList<Frame>()
 
+    /** Oyun penceresinin yatay kayması (referans birim). Her ekran görüntüsünde yeniden bulunur. */
+    private var dx = 0.0
+    private var pencereYok = 0
+
+    private fun ekranAl(): Frame {
+        val f = c.ekran()
+        val d = Vision.pencereKaymasi(f)
+        if (d != null) {
+            dx = d
+            pencereYok = 0
+        } else if (++pencereYok >= 5) {
+            c.kaydet(f, "pencere_yok")
+            throw Durdur("Okey penceresi bulunamadı. Pencere açık mı?")
+        }
+        return f
+    }
+
     private fun bekle(ms: Long) = c.bekle((ms * ayar.hiz).toLong())
 
-    private fun dokun(p: Pair<Double, Double>) = c.dokun(p.first, p.second)
+    private fun dokun(p: Pair<Double, Double>) = c.dokun(p.first + dx, p.second)
 
-    private fun elOku(f: Frame): List<Yuva> = Konum.ELX.map { Vision.kartOku(f, it, Konum.ELY, sablon) }
+    private fun elOku(f: Frame): List<Yuva> = Konum.ELX.map { Vision.kartOku(f, it + dx, Konum.ELY, sablon) }
+
+    private fun pencereKes(f: Frame): Frame {
+        val k = dx.roundToInt()
+        return Vision.kes(f, Konum.PENCERE[0] + k, Konum.PENCERE[1], Konum.PENCERE[2] + k, Konum.PENCERE[3])
+    }
 
     private fun yaz(el: List<Yuva>): String = el.joinToString(" ") {
         when {
@@ -63,10 +87,10 @@ class Bot(
     /** Animasyon bitip iki okuma aynı olana kadar bekler. */
     private fun kararliEl(): Pair<Frame, List<Yuva>> {
         var onceki: String? = null
-        var f = c.ekran()
+        var f = ekranAl()
         var el = elOku(f)
         for (i in 0 until 6) {
-            f = c.ekran()
+            f = ekranAl()
             el = elOku(f)
             val imza = yaz(el)
             if (imza == onceki) break
@@ -81,7 +105,7 @@ class Bot(
         if (puanSablon.isEmpty()) return null
         var onceki: Int? = null
         for (i in 0 until 3) {
-            val p = Vision.puanOku(c.ekran(), puanSablon)
+            val p = Vision.puanOku(ekranAl(), puanSablon, dx)
             if (p != null && p == onceki) return p
             onceki = p
             c.bekle(300)
@@ -101,14 +125,14 @@ class Bot(
     }
 
     private fun yuvayaDokun(yuva: Int) {
-        c.dokun(Konum.ELX[yuva], Konum.ELY)
+        c.dokun(Konum.ELX[yuva] + dx, Konum.ELY)
         bekle(500)
     }
 
     private fun diyalogBekle(tur: String): Boolean {
         repeat(6) {
             bekle(500)
-            if (Vision.diyalogTuru(c.ekran()) == tur) return true
+            if (Vision.diyalogTuru(ekranAl(), dx) == tur) return true
         }
         return false
     }
@@ -142,7 +166,7 @@ class Bot(
         while (hamle < ayar.enFazlaHamle) {
             val (img, el) = kararliEl()
             c.durum("El: ${yaz(el)}")
-            if (Vision.diyalogTuru(img) != null) throw Durdur("Beklemediğim bir Evet/Hayır penceresi açık, dokunmadım.")
+            if (Vision.diyalogTuru(img, dx) != null) throw Durdur("Beklemediğim bir Evet/Hayır penceresi açık, dokunmadım.")
             if (el.any { belirsizMi(it) }) {
                 belirsiz++
                 if (belirsiz >= 2) {
@@ -179,7 +203,7 @@ class Bot(
             }
             if (kartlar.size < 3) {
                 c.durum("Elde 3'ten az kart var ve deste boş: tur bitti.")
-                kareler.add(Vision.kes(c.ekran(), Konum.PENCERE[0], Konum.PENCERE[1], Konum.PENCERE[2], Konum.PENCERE[3]))
+                kareler.add(pencereKes(ekranAl()))
                 return hamle
             }
             val secim = Strateji.enIyiUclu(kartlar, ayar.agirlik)
@@ -193,7 +217,7 @@ class Bot(
             c.durum("Seçilen: $ad (${secim.tip})")
             for (i in secim.yuvalar) yuvayaDokun(i)
             bekle(2200)
-            kareler.add(Vision.kes(c.ekran(), Konum.PENCERE[0], Konum.PENCERE[1], Konum.PENCERE[2], Konum.PENCERE[3]))
+            kareler.add(pencereKes(ekranAl()))
             hamle++
             if (hedefeUlasti()) {
                 c.durum("Puan ${ayar.hedefPuan}'e ulaştı: tur bitiriliyor")

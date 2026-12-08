@@ -269,12 +269,58 @@ object Vision {
         return Pair((sT / n).toFloat(), (vT / n).toFloat())
     }
 
-    /** Evet/Hayır penceresi: null (yok), "bitir" (turu bitir) ya da "at" (kartı at). */
-    fun diyalogTuru(f: Frame): String? {
-        val sOrta = bolgeHsv(f, 740, 430, 1260, 500).first
-        val vEvet = bolgeHsv(f, 872, 518, 966, 544).second
+    /** Pencere başlık çubuğunun sol kenarı (referans ekranda, kayma yokken). */
+    const val BASLIK_SOL = 707.4
+
+    private fun basliktaMi(c: Int): Boolean {
+        val r = (c shr 16) and 255
+        val g = (c shr 8) and 255
+        val b = c and 255
+        return r > 60 && r < 200 && g < 90 && b < 70 && r > g + 25 && g >= b - 10
+    }
+
+    /**
+     * Oyun arayüzü telefonun çentik tarafına göre yatay kayabiliyor (ekranı çevirince ~26 birim).
+     * Pencerenin kırmızımsı-kahve başlık çubuğunun sol kenarını bulup referanstan farkını verir.
+     * Bulamazsa ya da makul değilse null.
+     */
+    fun pencereKaymasi(f: Frame): Double? {
+        val sx = f.w / REF_W
+        val sy = f.h / REF_H
+        val xa = (600 * sx).toInt().coerceIn(0, f.w - 1)
+        val xb = (960 * sx).toInt().coerceIn(xa + 1, f.w)
+        val y0 = (150 * sy).toInt().coerceIn(0, f.h - 1)
+        val y1 = (196 * sy).toInt().coerceIn(y0 + 1, f.h)
+        val baslar = ArrayList<Double>()
+        for (y in y0 until y1) {
+            var x = xa
+            while (x < xb) {
+                if (basliktaMi(f.px[y * f.w + x])) {
+                    var j = x
+                    while (j < xb && basliktaMi(f.px[y * f.w + j])) j++
+                    val uzunluk = (j - x) / sx
+                    if (uzunluk in 150.0..240.0) baslar.add(x / sx)
+                    x = j
+                } else {
+                    x++
+                }
+            }
+        }
+        if (baslar.size < 5) return null
+        val mod = baslar.maxByOrNull { b -> baslar.count { abs(it - b) <= 2.0 } }!!
+        val yakin = baslar.filter { abs(it - mod) <= 2.0 }
+        if (yakin.size < 5) return null
+        val dx = yakin.average() - BASLIK_SOL
+        return if (abs(dx) <= 80.0) dx else null
+    }
+
+    /** Evet/Hayır penceresi: null (yok), "bitir" (turu bitir) ya da "at" (kartı at). dx: pencere kayması. */
+    fun diyalogTuru(f: Frame, dx: Double = 0.0): String? {
+        val k = dx.roundToInt()
+        val sOrta = bolgeHsv(f, 740 + k, 430, 1260 + k, 500).first
+        val vEvet = bolgeHsv(f, 872 + k, 518, 966 + k, 544).second
         if (sOrta > 80f || vEvet < 65f) return null
-        val sSol = bolgeHsv(f, 545, 440, 690, 520).first
+        val sSol = bolgeHsv(f, 545 + k, 440, 690 + k, 520).first
         return if (sSol < 70f) "bitir" else "at"
     }
 
@@ -305,7 +351,10 @@ object Vision {
     }
 
     /** Puan sayısını okur: 1066,626 - 1204,648 (kutunun içi). Okunamazsa null. */
-    fun puanOku(f: Frame, sablon: List<Sablon>): Int? = sayiOku(f, 1066, 626, 1204, 648, sablon)
+    fun puanOku(f: Frame, sablon: List<Sablon>, dx: Double = 0.0): Int? {
+        val k = dx.roundToInt()
+        return sayiOku(f, 1066 + k, 626, 1204 + k, 648, sablon)
+    }
 
     /** Koyu zemindeki açık renkli (Roboto) rakamları tek tek ayırıp şablonla eşleştirir. */
     fun sayiOku(f: Frame, x0r: Int, y0r: Int, x1r: Int, y1r: Int, sablon: List<Sablon>): Int? {
