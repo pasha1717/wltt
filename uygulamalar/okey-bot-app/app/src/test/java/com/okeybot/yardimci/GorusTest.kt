@@ -156,7 +156,8 @@ class GorusTest {
         assertEquals("renk", Strateji.tip(listOf(Kart(4, "mavi"), Kart(5, "mavi"), Kart(8, "mavi"))))
         assertEquals("renkli_seri", Strateji.tip(listOf(Kart(6, "mavi"), Kart(7, "mavi"), Kart(8, "mavi"))))
         assertEquals("ayni_sayi_uclu", Strateji.tip(listOf(Kart(5, "mavi"), Kart(5, "sari"), Kart(5, "kirmizi"))))
-        assertEquals("cift", Strateji.tip(listOf(Kart(5, "mavi"), Kart(5, "sari"), Kart(2, "kirmizi"))))
+        // Çift diye bir kombinasyon yok: iki aynı rakam + başka kart "yok" sayılır
+        assertEquals("yok", Strateji.tip(listOf(Kart(5, "mavi"), Kart(5, "sari"), Kart(2, "kirmizi"))))
         assertEquals("yok", Strateji.tip(listOf(Kart(1, "mavi"), Kart(5, "sari"), Kart(8, "kirmizi"))))
     }
 

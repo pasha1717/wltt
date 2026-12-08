@@ -43,7 +43,6 @@ class MainActivity : Activity() {
         "renk" to "Aynı renk üçlü",
         "ayni_sayi_uclu" to "Aynı sayı üçlü",
         "seri" to "Ardışık üçlü (karışık renk)",
-        "cift" to "Çift",
         "yok" to "Hiçbiri",
     )
 

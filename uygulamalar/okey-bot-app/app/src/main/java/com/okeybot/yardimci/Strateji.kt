@@ -14,7 +14,6 @@ object Strateji {
         "renk" to 55.0,
         "ayni_sayi_uclu" to 45.0,
         "seri" to 30.0,
-        "cift" to 10.0,
         "yok" to 2.0,
     )
 
@@ -27,7 +26,6 @@ object Strateji {
             s[0] == s[2] -> "ayni_sayi_uclu"
             ayniRenk -> "renk"
             seri -> "seri"
-            s.toSet().size == 2 -> "cift"
             else -> "yok"
         }
     }
@@ -37,7 +35,6 @@ object Strateji {
         var bonus = 0.0
         if (a.renk == b.renk) bonus += 6
         bonus += when (abs(a.sayi - b.sayi)) {
-            0 -> 4
             1 -> 6
             2 -> 3
             else -> 0
@@ -110,23 +107,5 @@ object Strateji {
         val en = enIyiUclu(kartlar, ag)
         if (!avAcik || kartlar.size < 5 || en.tip == "renkli_seri" || desteKalan < aviMinDeste) return Karar.Yerlestir(en)
         return Karar.Degistir(atilacakKart(kartlar, goruldu))
-    }
-
-    /** Elde en az işe yarayan kartın yuvası. */
-    fun degistirilecek(kartlar: Map<Int, Kart>): Int {
-        fun potansiyel(a: Kart, b: Kart): Double {
-            var p = 0.0
-            if (a.renk == b.renk) p += 2
-            p += when (abs(a.sayi - b.sayi)) {
-                0 -> 2.0
-                1 -> 3.0
-                2 -> 1.5
-                else -> 0.0
-            }
-            return p
-        }
-        return kartlar.keys.minByOrNull { i ->
-            kartlar.keys.filter { it != i }.sumOf { j -> potansiyel(kartlar.getValue(i), kartlar.getValue(j)) }
-        }!!
     }
 }
