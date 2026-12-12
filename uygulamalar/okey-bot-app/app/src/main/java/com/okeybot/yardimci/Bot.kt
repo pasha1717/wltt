@@ -142,10 +142,11 @@ class Bot(
         bekle(500)
     }
 
-    private fun diyalogBekle(tur: String): Boolean {
-        repeat(6) {
+    private fun diyalogBekle(tur: String, deneme: Int = 12): Boolean {
+        repeat(deneme) {
             bekle(500)
-            if (Vision.diyalogTuru(ekranAl(), dx) == tur) return true
+            // Türü ayırmak arka plana bağlı (sol kenar oyun dünyasına denk geliyor); beklenen anda çıkan pencere bizimkidir.
+            if (Vision.diyalogTuru(ekranAl(), dx) != null) return true
         }
         return false
     }
@@ -155,7 +156,11 @@ class Bot(
         dokun(Konum.KART_AT)
         bekle(500)
         yuvayaDokun(yuva)
-        if (!diyalogBekle("at")) throw Durdur("Kart At sonrası 'kartı at' penceresi çıkmadı. Sıra farklı olabilir.")
+        if (!diyalogBekle("at", 8)) {
+            // Oyun geç tepki verdiyse ya da dokunuş kaçtıysa karta bir kez daha dokun
+            yuvayaDokun(yuva)
+        }
+        if (Vision.diyalogTuru(ekranAl(), dx) == null && !diyalogBekle("at", 12)) throw Durdur("Kart At sonrası 'kartı at' penceresi çıkmadı. Sıra farklı olabilir.")
         dokun(Konum.EVET)
         bekle(800)
         val y = kararliEl().second[yuva]
