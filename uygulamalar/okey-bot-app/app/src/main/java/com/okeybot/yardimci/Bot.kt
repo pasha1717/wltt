@@ -54,13 +54,21 @@ class Bot(
 
     /** Oyun penceresinin yatay kayması (referans birim). Her ekran görüntüsünde yeniden bulunur. */
     private var dx = 0.0
+
+    /** Pencerenin dikey kayması (oyunda sürüklenmişse). */
+    private var dy = 0.0
+
+    /** Son bulunan Evet/Hayır penceresinin kayması: pencereyle mi gidiyor, ekranda sabit mi, bilinmiyor; ikisi de denenir. */
+    private var evetDx = 0.0
+    private var evetDy = 0.0
     private var pencereYok = 0
 
     private fun ekranAl(): Frame {
         val f = c.ekran()
-        val d = Vision.pencereKaymasi(f)
+        val d = Vision.pencereKonumu(f)
         if (d != null) {
-            dx = d
+            dx = d.first
+            dy = d.second
             pencereYok = 0
         } else if (++pencereYok >= 5) {
             c.kaydet(f, "pencere_yok")
@@ -71,13 +79,14 @@ class Bot(
 
     private fun bekle(ms: Long) = c.bekle((ms * ayar.hiz).toLong())
 
-    private fun dokun(p: Pair<Double, Double>) = c.dokun(p.first + dx, p.second)
+    private fun dokun(p: Pair<Double, Double>) = c.dokun(p.first + dx, p.second + dy)
 
-    private fun elOku(f: Frame): List<Yuva> = Konum.ELX.map { Vision.kartOku(f, it + dx, Konum.ELY, sablon) }
+    private fun elOku(f: Frame): List<Yuva> = Konum.ELX.map { Vision.kartOku(f, it + dx, Konum.ELY + dy, sablon) }
 
     private fun pencereKes(f: Frame): Frame {
         val k = dx.roundToInt()
-        return Vision.kes(f, Konum.PENCERE[0] + k, Konum.PENCERE[1], Konum.PENCERE[2] + k, Konum.PENCERE[3])
+        val m = dy.roundToInt()
+        return Vision.kes(f, Konum.PENCERE[0] + k, Konum.PENCERE[1] + m, Konum.PENCERE[2] + k, Konum.PENCERE[3] + m)
     }
 
     private fun yaz(el: List<Yuva>): String = el.joinToString(" ") {
@@ -111,7 +120,7 @@ class Bot(
         if (puanSablon.isEmpty()) return null
         var onceki: Int? = null
         for (i in 0 until 3) {
-            val p = Vision.puanOku(ekranAl(), puanSablon, dx)
+            val p = Vision.puanOku(ekranAl(), puanSablon, dx, dy)
             if (p != null && p == onceki) return p
             onceki = p
             c.bekle(300)
@@ -123,7 +132,8 @@ class Bot(
     private fun desteOku(f: Frame): Int? {
         if (puanSablon.isEmpty()) return null
         val k = dx.roundToInt()
-        return Vision.sayiOku(f, 882 + k, 626, 913 + k, 648, puanSablon)
+        val m = dy.roundToInt()
+        return Vision.sayiOku(f, 882 + k, 626 + m, 913 + k, 648 + m, puanSablon)
     }
 
     private fun hedefeUlasti(): Boolean {
@@ -138,15 +148,28 @@ class Bot(
     }
 
     private fun yuvayaDokun(yuva: Int) {
-        c.dokun(Konum.ELX[yuva] + dx, Konum.ELY)
+        c.dokun(Konum.ELX[yuva] + dx, Konum.ELY + dy)
         bekle(500)
+    }
+
+    /** Evet/Hayır penceresini önce Okey penceresiyle birlikte kaymış, sonra yalnız yatay, sonra ekran ortasında arar. */
+    private fun diyalogBul(f: Frame): String? {
+        for ((ax, ay) in listOf(Pair(dx, dy), Pair(dx, 0.0), Pair(0.0, 0.0))) {
+            val t = Vision.diyalogTuru(f, ax, ay)
+            if (t != null) {
+                evetDx = ax
+                evetDy = ay
+                return t
+            }
+        }
+        return null
     }
 
     private fun diyalogBekle(tur: String, deneme: Int = 12): Boolean {
         repeat(deneme) {
             bekle(500)
             // Türü ayırmak arka plana bağlı (sol kenar oyun dünyasına denk geliyor); beklenen anda çıkan pencere bizimkidir.
-            if (Vision.diyalogTuru(ekranAl(), dx) != null) return true
+            if (diyalogBul(ekranAl()) != null) return true
         }
         return false
     }
@@ -160,8 +183,8 @@ class Bot(
             // Oyun geç tepki verdiyse ya da dokunuş kaçtıysa karta bir kez daha dokun
             yuvayaDokun(yuva)
         }
-        if (Vision.diyalogTuru(ekranAl(), dx) == null && !diyalogBekle("at", 12)) throw Durdur("Kart At sonrası 'kartı at' penceresi çıkmadı. Sıra farklı olabilir.")
-        dokun(Konum.EVET)
+        if (diyalogBul(ekranAl()) == null && !diyalogBekle("at", 12)) throw Durdur("Kart At sonrası 'kartı at' penceresi çıkmadı. Sıra farklı olabilir.")
+        c.dokun(Konum.EVET.first + evetDx, Konum.EVET.second + evetDy)
         bekle(800)
         val y = kararliEl().second[yuva]
         if (y is Yuva.Dolu && y.sayi == eski.sayi && y.renk == eski.renk) {
@@ -172,7 +195,7 @@ class Bot(
     private fun turBitir() {
         dokun(Konum.BITIR)
         if (!diyalogBekle("bitir")) throw Durdur("Bitir sonrası 'turu bitir' penceresi çıkmadı.")
-        dokun(Konum.EVET)
+        c.dokun(Konum.EVET.first + evetDx, Konum.EVET.second + evetDy)
         bekle(2000)
     }
 
@@ -191,7 +214,7 @@ class Bot(
         while (hamle < ayar.enFazlaHamle) {
             val (img, el) = kararliEl()
             c.durum("El: ${yaz(el)}")
-            if (Vision.diyalogTuru(img, dx) != null) throw Durdur("Beklemediğim bir Evet/Hayır penceresi açık, dokunmadım.")
+            if (diyalogBul(img) != null) throw Durdur("Beklemediğim bir Evet/Hayır penceresi açık, dokunmadım.")
             if (el.any { belirsizMi(it) }) {
                 belirsiz++
                 if (belirsiz >= 2) {

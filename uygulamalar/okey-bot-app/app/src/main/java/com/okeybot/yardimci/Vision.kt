@@ -284,43 +284,85 @@ object Vision {
      * Pencerenin kırmızımsı-kahve başlık çubuğunun sol kenarını bulup referanstan farkını verir.
      * Bulamazsa ya da makul değilse null.
      */
-    fun pencereKaymasi(f: Frame): Double? {
+    fun pencereKaymasi(f: Frame): Double? = pencereKonumu(f)?.first
+
+    /** Başlık çubuğu satırlarının referans ekranda dikey ortası (pencere yerinden oynamamışken). */
+    const val BASLIK_Y = 173.0
+
+    /**
+     * Pencerenin referans konuma göre kayması (dx, dy). Başlık çubuğunu ekranın orta bölgesinin tamamında arar:
+     * sol kenarı aynı x'te başlayan, yazıya kadar 150-240 birim süren kahve-kırmızı satırlar. Bulamazsa null.
+     */
+    fun pencereKonumu(f: Frame): Pair<Double, Double>? {
         val sx = f.w / REF_W
         val sy = f.h / REF_H
-        val xa = (600 * sx).toInt().coerceIn(0, f.w - 1)
-        val xb = (960 * sx).toInt().coerceIn(xa + 1, f.w)
-        val y0 = (150 * sy).toInt().coerceIn(0, f.h - 1)
-        val y1 = (196 * sy).toInt().coerceIn(y0 + 1, f.h)
-        val baslar = ArrayList<Double>()
-        for (y in y0 until y1) {
+        val xa = (300 * sx).toInt().coerceIn(0, f.w - 1)
+        val xb = (1500 * sx).toInt().coerceIn(xa + 1, f.w)
+        val y1 = (760 * sy).toInt().coerceIn(1, f.h)
+        val xs = ArrayList<Double>()
+        val ys = ArrayList<Double>()
+        for (y in 0 until y1) {
             var x = xa
             while (x < xb) {
                 if (basliktaMi(f.px[y * f.w + x])) {
                     var j = x
                     while (j < xb && basliktaMi(f.px[y * f.w + j])) j++
                     val uzunluk = (j - x) / sx
-                    if (uzunluk in 150.0..240.0) baslar.add(x / sx)
+                    if (uzunluk in 150.0..240.0) {
+                        xs.add(x / sx)
+                        ys.add(y / sy)
+                    }
                     x = j
                 } else {
                     x++
                 }
             }
         }
-        if (baslar.size < 5) return null
-        val mod = baslar.maxByOrNull { b -> baslar.count { abs(it - b) <= 2.0 } }!!
-        val yakin = baslar.filter { abs(it - mod) <= 2.0 }
-        if (yakin.size < 5) return null
-        val dx = yakin.average() - BASLIK_SOL
-        return if (abs(dx) <= 80.0) dx else null
+        if (xs.size < 3) return null
+        // Aday kümeler (aynı sol kenar, yakın satırlar), kalabalıktan aza. İlk doğrulanan başlık çubuğudur.
+        val kullanildi = BooleanArray(xs.size)
+        val sira = xs.indices.sortedByDescending { i -> xs.indices.count { abs(xs[it] - xs[i]) <= 2.0 && abs(ys[it] - ys[i]) <= 30.0 } }
+        for (i in sira) {
+            if (kullanildi[i]) continue
+            val sec = xs.indices.filter { abs(xs[it] - xs[i]) <= 2.0 && abs(ys[it] - ys[i]) <= 30.0 }
+            sec.forEach { kullanildi[it] = true }
+            if (sec.size < 3) break
+            val dx = sec.map { xs[it] }.average() - BASLIK_SOL
+            val dy = sec.map { ys[it] }.average() - BASLIK_Y
+            if (abs(dx) > 700.0 || abs(dy) > 560.0) continue
+            if (baslikDogrula(f, dx, dy)) return Pair(dx, dy)
+        }
+        return null
+    }
+
+    /** Başlık çubuğunun yazıdan önceki ve sonraki iki parçası da kahve-kırmızı olmalı. */
+    private fun baslikDogrula(f: Frame, dx: Double, dy: Double): Boolean {
+        fun oran(x0: Double, x1: Double): Double {
+            val sx = f.w / REF_W
+            val sy = f.h / REF_H
+            val xa = ((x0 + dx) * sx).toInt().coerceIn(0, f.w - 1)
+            val xb = ((x1 + dx) * sx).toInt().coerceIn(xa + 1, f.w)
+            val ya = ((BASLIK_Y - 8 + dy) * sy).toInt().coerceIn(0, f.h - 1)
+            val yb = ((BASLIK_Y + 8 + dy) * sy).toInt().coerceIn(ya + 1, f.h)
+            var n = 0
+            var t = 0
+            for (y in ya until yb) for (x in xa until xb) {
+                t++
+                if (basliktaMi(f.px[y * f.w + x])) n++
+            }
+            return n.toDouble() / t
+        }
+        return oran(715.0, 870.0) > 0.7 && oran(1105.0, 1235.0) > 0.7
     }
 
     /** Evet/Hayır penceresi: null (yok), "bitir" (turu bitir) ya da "at" (kartı at). dx: pencere kayması. */
-    fun diyalogTuru(f: Frame, dx: Double = 0.0): String? {
+    fun diyalogTuru(f: Frame, dx: Double = 0.0, dy: Double = 0.0): String? {
         val k = dx.roundToInt()
-        val sOrta = bolgeHsv(f, 740 + k, 430, 1260 + k, 500).first
-        val vEvet = bolgeHsv(f, 872 + k, 518, 966 + k, 544).second
+        val m = dy.roundToInt()
+        val sOrta = bolgeHsv(f, 740 + k, 430 + m, 1260 + k, 500 + m).first
+        val vEvet = bolgeHsv(f, 872 + k, 518 + m, 966 + k, 544 + m).second
         if (sOrta > 80f || vEvet < 65f) return null
-        val sSol = bolgeHsv(f, 545 + k, 440, 690 + k, 520).first
+        val sSol = bolgeHsv(f, 545 + k, 440 + m, 690 + k, 520 + m).first
         return if (sSol < 70f) "bitir" else "at"
     }
 
@@ -351,9 +393,10 @@ object Vision {
     }
 
     /** Puan sayısını okur: 1066,626 - 1204,648 (kutunun içi). Okunamazsa null. */
-    fun puanOku(f: Frame, sablon: List<Sablon>, dx: Double = 0.0): Int? {
+    fun puanOku(f: Frame, sablon: List<Sablon>, dx: Double = 0.0, dy: Double = 0.0): Int? {
         val k = dx.roundToInt()
-        return sayiOku(f, 1066 + k, 626, 1204 + k, 648, sablon)
+        val m = dy.roundToInt()
+        return sayiOku(f, 1066 + k, 626 + m, 1204 + k, 648 + m, sablon)
     }
 
     /** Koyu zemindeki açık renkli (Roboto) rakamları tek tek ayırıp şablonla eşleştirir. */

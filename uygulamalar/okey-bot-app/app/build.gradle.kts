@@ -15,6 +15,15 @@ android {
         versionName = "1.0"
     }
 
+    // Sabit imza: sunucu değişse de güncelleme eskisinin üstüne kurulsun
+    signingConfigs {
+        getByName("debug") {
+            storeFile = file("sabit.keystore")
+            storePassword = "android"
+            keyAlias = "androiddebugkey"
+            keyPassword = "android"
+        }
+    }
     buildTypes {
         release {
             isMinifyEnabled = false

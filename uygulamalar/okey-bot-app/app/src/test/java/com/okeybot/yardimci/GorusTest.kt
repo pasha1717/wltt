@@ -216,4 +216,38 @@ class GorusTest {
         assertEquals(sayilar.sorted(), sayilar)
         assertEquals("renk", s.tip)
     }
+
+    /** Kareyi referans birimde (rx, ry) kadar kaydırır, boşalan yer siyah. */
+    private fun kaydir(f: Frame, rx: Double, ry: Double): Frame {
+        val ox = (rx * f.w / REF_W).toInt()
+        val oy = (ry * f.h / REF_H).toInt()
+        val px = IntArray(f.w * f.h) { 0xFF000000.toInt() }
+        for (y in 0 until f.h) for (x in 0 until f.w) {
+            val sx = x - ox
+            val sy = y - oy
+            if (sx in 0 until f.w && sy in 0 until f.h) px[y * f.w + x] = f.px[sy * f.w + sx]
+        }
+        return Frame(f.w, f.h, px)
+    }
+
+    @Test
+    fun suruklenmisPencereyiBulur() {
+        for ((rx, ry) in listOf(Pair(150.0, 120.0), Pair(-200.0, -100.0), Pair(0.0, 200.0))) {
+            val f = kaydir(resim("tam1"), rx, ry)
+            val (dx, dy) = Vision.pencereKonumu(f)!!
+            assertTrue("dx $dx / $rx", Math.abs(dx - rx) < 4.0)
+            assertTrue("dy $dy / $ry", Math.abs(dy - ry) < 4.0)
+            val el = Konum.ELX.joinToString(" ") {
+                when (val y = Vision.kartOku(f, it + dx, Konum.ELY + dy, sablon)) {
+                    is Yuva.Bos -> "-"
+                    is Yuva.Belirsiz -> "?"
+                    is Yuva.Dolu -> if (y.sayi == null) "?" else "${y.sayi}${y.renk[0]}"
+                }
+            }
+            assertEquals("6k 3k 4m 5m 8m", el)
+            val d = kaydir(resim("at"), rx, ry)
+            val (ax, ay) = Vision.pencereKonumu(d)!!
+            assertEquals("at", Vision.diyalogTuru(d, ax, ay))
+        }
+    }
 }

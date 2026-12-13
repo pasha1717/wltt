@@ -109,16 +109,18 @@ class Pencere {
                 val f = c.ekran()
                 val sab = Vision.sablonlariOku(kaynak("sablon.txt"))
                 val puan = Vision.sablonlariOku(kaynak("puan_sablon.txt"))
-                val dx = Vision.pencereKaymasi(f)
+                val konum = Vision.pencereKonumu(f)
+                val dx = konum?.first
+                val dyy = konum?.second ?: 0.0
                 val el = com.okeybot.yardimci.Konum.ELX.joinToString(" ") {
-                    when (val y = Vision.kartOku(f, it + (dx ?: 0.0), com.okeybot.yardimci.Konum.ELY, sab)) {
+                    when (val y = Vision.kartOku(f, it + (dx ?: 0.0), com.okeybot.yardimci.Konum.ELY + dyy, sab)) {
                         is com.okeybot.yardimci.Yuva.Bos -> "-"
                         is com.okeybot.yardimci.Yuva.Belirsiz -> "?"
                         is com.okeybot.yardimci.Yuva.Dolu -> if (y.sayi == null) "?" else "${y.sayi}${y.renk[0]}"
                     }
                 }
                 val d = dx ?: 0.0
-                durum("Pencere kayması: ${dx ?: "bulunamadı"}\nEl: $el\nPuan: ${Vision.puanOku(f, puan, d)}\nDeste: ${Vision.sayiOku(f, (882 + d).toInt(), 626, (913 + d).toInt(), 648, puan)}\nGördüğü ekran kayitlar klasörüne kaydedildi.")
+                durum("Pencere konumu: ${konum ?: "bulunamadı"}\nEl: $el\nPuan: ${Vision.puanOku(f, puan, d, dyy)}\nDeste: ${Vision.sayiOku(f, (882 + d).toInt(), (626 + dyy).toInt(), (913 + d).toInt(), (648 + dyy).toInt(), puan)}\nGördüğü ekran kayitlar klasörüne kaydedildi.")
                 c.kaydet(f, "test")
             } catch (e: Exception) {
                 durum("Hata: ${e.javaClass.simpleName} ${e.message}")

@@ -3,7 +3,12 @@ plugins {
     application
 }
 
-kotlin { jvmToolchain(17) }
+// Java 17 ve üstünde çalışsın (derleyen JDK ne olursa olsun)
+kotlin { compilerOptions { jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17) } }
+java {
+    sourceCompatibility = JavaVersion.VERSION_17
+    targetCompatibility = JavaVersion.VERSION_17
+}
 
 // Telefon uygulamasıyla aynı okuma ve karar kodu: Android'e bağlı dosyalar hariç hepsi paylaşılır.
 sourceSets["main"].kotlin.srcDir("../app/src/main/java")
